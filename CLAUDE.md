@@ -19,9 +19,8 @@ nothing imports it; its `plugin.mjs` runs in Figma and imports nothing.
 ## Integration branch
 
 `develop`. `main` is the release branch: merging the rolling `release/next` pull
-request cuts the release, so never hand-bump `version` outside a hotfix. The
-package stays `private` until its first release. How, and what that one needs:
-[`docs/releasing.md`](docs/releasing.md).
+request cuts the release and publishes to npm, so never hand-bump `version`
+outside a hotfix. How: [`docs/releasing.md`](docs/releasing.md).
 
 ## Repo rules
 

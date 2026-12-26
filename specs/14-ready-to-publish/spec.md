@@ -15,8 +15,8 @@ The package works and cannot be published. This takes away what stops npm, says 
 
 ## Success criteria
 
-- [ ] `package.json` no longer makes npm refuse to publish the package.
-- [ ] The published package holds the source, the README, the license and `package.json`. It holds no tests, fixtures, docs or config of this repo.
-- [ ] The packed package installs in an empty project, and its command, its three entry points and their types work there.
-- [ ] The README says how to install it, and no page says it is unreleased.
-- [ ] **Runnable:** `node -e "process.exit(require('./package.json').private ? 1 : 0)"` exits 0. It exits 1 on `develop` today.
+- [x] `package.json` no longer makes npm refuse to publish the package.
+- [x] The published package holds the source, the README, the license and `package.json`. It holds no tests, fixtures, docs or config of this repo.
+- [x] The packed package installs in an empty project, and its command, its three entry points and their types work there.
+- [x] The README says how to install it, and no page says it is unreleased.
+- [x] **Runnable:** `node -e "process.exit(require('./package.json').private ? 1 : 0)"` exits 0. It exits 1 on `develop` today.

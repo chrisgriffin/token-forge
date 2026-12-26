@@ -1,6 +1,6 @@
 # Releasing
 
-A release publishes the `token-forge` package to the public npm registry, at a `vX.Y.Z` tag with a GitHub Release. **Nothing has been released yet:** see [The first release](#the-first-release).
+A release publishes the `token-forge` package to the public npm registry, at a `vX.Y.Z` tag with a GitHub Release.
 
 ## How a release happens
 
@@ -19,17 +19,11 @@ All three files are thin stubs that call the shared release workflows in the pub
 - To ship a higher version than the commits give, `1.0.0` included, set the repository's `RELEASE_AS` Actions variable to it.
 - Never change `version` by hand, except in a hotfix.
 
-## The first release
+## What gets published
 
-`package.json` says `"private": true`, which makes npm refuse to publish. The `release/next` pull request opens before the package is ready, so leave it as a draft until all of this is on `develop`:
+`src/`, the README, the license and `package.json`. `files` in `package.json` sets that, and `test/package.test.mjs` fails when anything else gets in or an entry point is left out. To see the list, run `npm pack --dry-run`.
 
-1. The package does what the README says it will.
-2. `"private": true` is gone from `package.json`, and so is the test in `test/package.test.mjs` that holds it there.
-3. The README, this page and `CLAUDE.md` no longer say the package is unreleased, and the README says how to install the package.
-4. A `feat` commit is in the history, so the first version is `0.1.0` and not `0.0.1`.
-5. The name is still free: `npm view token-forge` answers 404. The first publish claims it.
-
-Merging `release/next` before then creates a tag and a GitHub Release with no package behind them, and the publish step fails.
+The name `token-forge` belongs to whoever publishes it first, so check that `npm view token-forge` answers 404 before the first release.
 
 ## Secrets
 

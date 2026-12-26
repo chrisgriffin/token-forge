@@ -23,6 +23,7 @@ Needs Node 22 or newer.
 ```sh
 npm ci
 npm run verify
+npx --yes knip@6.46.1
 ```
 
 `develop` takes pull requests, and `main` holds releases.

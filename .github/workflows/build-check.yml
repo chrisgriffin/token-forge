@@ -1,0 +1,32 @@
+name: Build Check
+
+# Thin trigger stub: the job body is the public chrisgriffin/workflows repo's
+# _reusable-node-ci.yml at `develop`. The job reports as `build / ci`, the
+# check both branch rulesets require by that name.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: build-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      # The called workflow declares `packages: read`, and GitHub fails the run
+      # when the caller grants less. Nothing private is installed.
+      packages: read
+    uses: chrisgriffin/workflows/.github/workflows/_reusable-node-ci.yml@develop
+    with:
+      node_version: "22"
+      claude_md_budget: "2000"
+      enforce_stubs: true
+      knip: true
+      run: npm run verify

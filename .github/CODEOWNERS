@@ -1,0 +1,16 @@
+# The owner reviews every pull request here by default: GitHub adds him when
+# it opens. The unowned lines are the exceptions the operator's merge lane may
+# merge without him. The last matching pattern wins, and GitHub reads this
+# file from a pull request's base branch.
+
+* @chrisgriffin
+
+# What the merge lane may merge without him.
+*.md
+/docs/
+/specs/
+package.json
+package-lock.json
+
+# Handed back to him: what `*.md` would otherwise free.
+CLAUDE.md @chrisgriffin

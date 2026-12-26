@@ -105,13 +105,14 @@ function directionOf(figmaTime, codeTime) {
 /**
  * What a snapshot would change in the token files. Writes nothing without
  * `write`, and holds every change back unless Figma is known to be the newer
- * side or `force` is set.
+ * side or `force` is set. The snapshot's own time is when it was taken, not
+ * when the file last changed, so it never stands in for `figmaUpdatedAt`.
  */
 export async function syncFigma({
   cwd,
   config,
   snapshot,
-  figmaUpdatedAt = snapshot.updatedAt,
+  figmaUpdatedAt,
   codeUpdatedAt,
   force = false,
   write = false,

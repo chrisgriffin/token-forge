@@ -44,6 +44,7 @@ export interface SnapshotGradient {
 export interface Snapshot {
   /** Its name in the config's `figma.files`. */
   file: string
+  /** When the snapshot was taken, not when the file last changed. */
   updatedAt: string
   collections: {
     name: string

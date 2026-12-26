@@ -6,14 +6,6 @@ import { pxOf, sameValue, show, weightOf } from "./values.mjs"
 
 const TYPOGRAPHY = "typography"
 
-/** "Heading Alt" and "headingAlt" are both heading-alt. */
-const kebab = text =>
-  text
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .replace(/[^a-z0-9]+/gi, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase()
-
 export function syncTextStyles(context) {
   const {
     tokens,
@@ -32,7 +24,7 @@ export function syncTextStyles(context) {
   function styleId(name) {
     const named = namedId(name)
     if (named !== undefined) return named
-    const [group, ...rest] = pathOf(name).map(kebab)
+    const [group, ...rest] = pathOf(name)
     return [TYPOGRAPHY, group, ...(rest.length ? [rest.join("-")] : [])].join(
       ".",
     )

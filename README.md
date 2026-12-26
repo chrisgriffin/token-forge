@@ -145,6 +145,7 @@ import { syncFigma, syncReport } from "token-forge/figma"
 
 const result = await syncFigma({
   snapshot,
+  figmaUpdatedAt, // when the Figma file last changed, from its version history for example
   codeUpdatedAt, // when the token files last changed, from git for example
   write: true, // without it, nothing is written
 })
@@ -158,7 +159,7 @@ The result has these lists:
 | List | What is in it |
 | --- | --- |
 | `changes` | What was written, or would be. |
-| `held` | Every change, when Figma is not known to be newer than the token files. `direction` says why. `force: true` takes them anyway. |
+| `held` | Every change, when Figma is not known to be newer than the token files: either time missing is not knowing. The snapshot's own time is when it was taken, so it is never used. `direction` says why. `force: true` takes them anyway. |
 | `conflicts` | What the tokens cannot take: an alias with no token behind it, a color no primitive holds, a variable that changed type. None of it is written. |
 | `codeOnly` | Tokens Figma has nothing for, in the groups it does have. |
 | `leftOut` | Collections the config does not name. |

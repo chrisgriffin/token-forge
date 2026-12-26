@@ -88,6 +88,7 @@ async function sync(tokens, snapshot, { files, ...options } = {}) {
     cwd,
     config,
     snapshot,
+    figmaUpdatedAt: NEWER,
     codeUpdatedAt: OLDER,
     write: true,
     ...options,
@@ -476,6 +477,72 @@ test("a single group takes the last breakpoint's value", async () => {
   assert.deepEqual(more.stack.md, alias("dimension", "spacing.24"))
 })
 
+test("a one-value read keeps the token's other modes", async () => {
+  // A collection with no axis: Figma holds the default theme's value.
+  const read = value => snapshotOf({ static: { "color/bg/default": value } })
+  nothing(await sync({}, read(one("COLOR", to("color/white")))))
+  const { read: file } = await sync(
+    {},
+    read(one("COLOR", to("color/blue/200"))),
+  )
+  assert.deepEqual(
+    file("semantics/base.json").color.bg.default,
+    themed("color.blue.200", "color.black"),
+  )
+  // A single group: Figma's last breakpoint is the token's last one.
+  const stack = {
+    $type: "dimension",
+    $value: "{spacing.8}",
+    $extensions: { mode: { sm: "{spacing.8}", lg: "{spacing.16}" } },
+  }
+  const tokens = { stack: { md: stack } }
+  nothing(
+    await sync(tokens, snapshotOf({ scale: { "stack/md": each(8, 8, 16) } })),
+  )
+  const { more } = await sync(
+    tokens,
+    snapshotOf({ scale: { "stack/md": each(8, 8, 24) } }),
+  )
+  assert.deepEqual(more.stack.md.$extensions.mode, {
+    sm: "{spacing.8}",
+    lg: "{spacing.24}",
+  })
+  assert.equal(more.stack.md.$value, "{spacing.8}")
+})
+
+test("a one-value read keeps a fluid size's smaller end", async () => {
+  const tokens = { "font-size": { lg: fluid("font-size.16", "font-size.32") } }
+  const read = value =>
+    snapshotOf({ static: { "font-size/lg": one("FLOAT", value) } })
+  nothing(await sync(tokens, read({ number: 32 })))
+  const { more } = await sync(tokens, read({ number: 12 }))
+  assert.deepEqual(more["font-size"].lg, fluid("font-size.16", "font-size.12"))
+})
+
+test("a breakpoint Figma does not have keeps its value", async () => {
+  const gutter = {
+    $type: "dimension",
+    $value: "{spacing.8}",
+    $extensions: { mode: { md: "{spacing.24}", lg: "{spacing.32}" } },
+  }
+  const { more } = await sync(
+    { layout: { gutter } },
+    snapshotOf({
+      scale: {
+        "layout/gutter": {
+          type: "FLOAT",
+          values: { sm: { number: 8 }, lg: { number: 16 } },
+        },
+      },
+    }),
+  )
+  assert.deepEqual(more.layout.gutter.$extensions.mode, {
+    md: "{spacing.24}",
+    lg: "{spacing.16}",
+    sm: "{spacing.8}",
+  })
+})
+
 test("a collection without the smallest breakpoint is reported", async () => {
   const run = await sync(
     {},
@@ -684,6 +751,56 @@ test("names gives a variable another id, or none", async () => {
   }
 })
 
+test("a Figma name becomes a kebab-case id, as the build wants", async () => {
+  // A variable and its alias go the way a text style does.
+  nothing(await sync({}, snapshotOf({ theme: { "bg/Default": BG } })))
+  const { read, result } = await sync(
+    {},
+    snapshotOf({
+      static: {
+        "inset/extra Large": one("FLOAT", to("Spacing/32")),
+        "inset/Md": one("FLOAT", to("spacing/16")),
+      },
+    }),
+  )
+  assert.deepEqual(ids(result.changes), ["inset.extra-large"])
+  assert.equal(
+    read("semantics/base.json").inset["extra-large"].$value,
+    "{spacing.32}",
+  )
+  assert.deepEqual(result.conflicts, [])
+  // A gradient's name too.
+  nothing(await sync(HERO, paints(paint("Image/Hero"))))
+  // Two names that come to one id are reported, not written over each other.
+  const twice = await sync(
+    {},
+    snapshotOf({
+      static: {
+        "inset/md": one("FLOAT", { number: 24 }),
+        "inset/MD": one("FLOAT", { number: 32 }),
+      },
+    }),
+    { write: false },
+  )
+  assert.deepEqual(problemsOf(twice), {
+    "inset.md": "is also the id of inset/md in Figma",
+  })
+})
+
+test("a new FLOAT variable in font-weight is a font weight", async () => {
+  // No token sits beside it, so its type comes from its group alone.
+  const { read } = await sync(
+    { "font-weight": { normal: { $type: "fontWeight", $value: 400 } } },
+    snapshotOf({
+      static: { "font-weight/display/heavy": one("FLOAT", { number: 800 }) },
+    }),
+  )
+  assert.deepEqual(read("semantics/more.json")["font-weight"].display.heavy, {
+    $type: "fontWeight",
+    $value: 800,
+  })
+})
+
 test("an ignored group is neither written nor listed", async () => {
   const { result } = await sync(
     { inset: { lg: alias("dimension", "spacing.24") } },
@@ -773,6 +890,8 @@ test("changes are held back unless Figma is known to be newer", async () => {
     [{ codeUpdatedAt: undefined }, "unknown", false],
     [{ codeUpdatedAt: "last week" }, "unknown", false],
     [{ figmaUpdatedAt: "2025-01-01T00:00:00Z" }, "code-newer", false],
+    // The snapshot's own time is when it was taken, never when Figma changed.
+    [{ figmaUpdatedAt: undefined }, "unknown", false],
     [{ codeUpdatedAt: undefined, force: true }, "unknown", true],
   ]) {
     const { result, read } = await sync({}, snapshot, options)

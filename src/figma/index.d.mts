@@ -5,7 +5,7 @@ export * from "./plugin.mjs"
 
 export interface SyncOptions extends Options {
   snapshot: Snapshot
-  /** When the Figma file last changed. Default: the snapshot's own time. */
+  /** When the Figma file last changed. Without it, every change is held back. */
   figmaUpdatedAt?: string
   /** When the token files last changed. Without it, every change is held back. */
   codeUpdatedAt?: string

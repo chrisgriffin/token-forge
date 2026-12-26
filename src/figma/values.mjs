@@ -81,9 +81,12 @@ export const fitsType = (figmaType, $type) =>
 
 /** The `$type` of a variable that no token has yet. */
 export function typeFor(figmaType, id, isUnitless) {
-  if (figmaType === "FLOAT") return isUnitless(id) ? "number" : "dimension"
-  if (figmaType !== "STRING") return TYPES[figmaType]?.[0]
   const group = id.split(".")[0]
+  if (figmaType === "FLOAT") {
+    if (group === "font-weight") return "fontWeight"
+    return isUnitless(id) ? "number" : "dimension"
+  }
+  if (figmaType !== "STRING") return TYPES[figmaType]?.[0]
   if (group === "font-family") return "fontFamily"
   if (group === "font-weight") return "fontWeight"
   if (group === "easing") return "cubicBezier"

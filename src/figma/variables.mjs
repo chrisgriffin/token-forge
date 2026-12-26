@@ -88,13 +88,30 @@ export function syncVariables(context) {
       next = withExtension(next, ALPHA, alpha)
       propose(id, tier, $type, $value, next)
     }
+    // One Figma value, read at `input`: it takes the place of what the token
+    // has there, and the token's other modes and its fluid start stay.
+    const finishOne = ({ value, alpha }, input) => {
+      const modes = old.mode ?? {}
+      const key = [
+        input.theme,
+        ...order.slice(0, order.indexOf(input.breakpoint) + 1).reverse(),
+      ].find(name => Object.hasOwn(modes, name))
+      if (key) {
+        const mode = { ...modes, [key]: value }
+        const $value = valueAt({ ...token, $extensions: { mode } }, base, order)
+        return finish($value, { alpha, mode, fluid: old[FLUID] })
+      }
+      const min = old[FLUID]?.min
+      const fluid =
+        old[FLUID] && !same(min, value) ? { min, max: value } : undefined
+      return finish(value, { alpha, mode: old.mode, fluid })
+    }
 
     if (!entry.axis) {
       const mode = entry.mode ?? collection.modes[0]
       if (!collection.modes.includes(mode))
         conflict(`has no mode "${mode}", which the config reads`)
-      const { value, alpha } = readMode(mode, base)
-      return finish(value, { alpha })
+      return finishOne(readMode(mode, base), base)
     }
 
     if (entry.axis === "theme") {
@@ -122,8 +139,8 @@ export function syncVariables(context) {
     const isFluid =
       !isSingle && (matcher(entry.fluid)(id) || old[FLUID] !== undefined)
     if (isSingle) {
-      const { value, alpha } = readMode(present.at(-1), base)
-      return finish(value, { alpha })
+      const last = { ...base, breakpoint: present.at(-1) }
+      return finishOne(readMode(present.at(-1), last), last)
     }
     if (isFluid) {
       const behind = token && !old[FLUID] ? fluidBehind(token) : undefined
@@ -147,8 +164,10 @@ export function syncVariables(context) {
       )
     if (token && present.every(holds))
       return finish(token.$value, { alpha, mode: old.mode })
-    if (allSame(values)) return finish(values[0], { alpha })
-    return finish(values[0], { alpha, mode: zip(present, values) })
+    // A breakpoint Figma does not have keeps the value the token gives it.
+    const mode = { ...old.mode, ...zip(present, values) }
+    if (allSame(Object.values(mode))) return finish(values[0], { alpha })
+    return finish(values[0], { alpha, mode })
   }
 
   function syncCollection(collection) {

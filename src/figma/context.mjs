@@ -19,15 +19,23 @@ export const conflict = message => {
   throw new Conflict(message)
 }
 
-/** A name's path, each part of which has to work as a token's key. */
+/** "Heading Alt" and "headingAlt" are both heading-alt, as the build wants. */
+const kebab = text =>
+  text
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/[^a-z0-9]+/gi, "-")
+    .replace(/^-|-$/g, "")
+    .toLowerCase()
+
+/** A name's path in kebab case, each part of which has to work as a key. */
 export function pathOf(name) {
   const parts = name.split("/")
-  const bad = parts.find(part => !/^[^$.{}][^.{}]*$/.test(part))
+  const bad = parts.find(part => !/^[^$.{}][^.{}]*$/.test(part) || !kebab(part))
   if (bad !== undefined)
     conflict(
       `"${bad}" cannot be part of a token id; give it one in "figma.names"`,
     )
-  return parts
+  return parts.map(kebab)
 }
 
 /** A token's extensions with one set, or taken off when undefined. */
@@ -71,6 +79,7 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
   const proposals = new Map()
   const conflicts = []
   const seen = new Set() // Ids Figma has, whatever became of them.
+  const nameOf = new Map() // The Figma name each id came from.
   const covered = new Set() // "<tier> <group>" Figma has something in.
 
   // -------------------------------------------------------------------------
@@ -244,6 +253,9 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
     try {
       id = idFor()
       if (id === null || (id && isIgnored(id))) return
+      const other = nameOf.get(id) ?? name
+      nameOf.set(id, other)
+      if (other !== name) conflict(`is also the id of ${other} in Figma`)
       seen.add(id)
       fn(id)
     } catch (error) {

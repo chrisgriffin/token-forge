@@ -352,6 +352,29 @@ test("a fluid size survives an alias, a hidden group and a text style", async ()
   )
 })
 
+test("a rem alias of a hidden fluid size in px is written in rem", async () => {
+  const css = await build(
+    {
+      spacing: {
+        stack: alias("dimension", "size.fluid"),
+        pad: alias("dimension", "size.600"),
+      },
+    },
+    VIEWPORT,
+    {
+      "primitives/fluid.json": {
+        size: { fluid: fluid("size.600", "size.1000") },
+      },
+    },
+  )
+  const root = block(css, ":root")
+  assert.equal(root["--ds-spacing-pad"], "37.5rem")
+  assert.equal(
+    root["--ds-spacing-stack"],
+    "clamp(37.5rem, 18.75rem + 50vw, 62.5rem)",
+  )
+})
+
 test("a fluid size with one size is that size", async () => {
   const css = await build(
     { stack: { lg: fluid("spacing.16", "spacing.16") } },
@@ -515,6 +538,18 @@ for (const [what, tokens, config, message] of [
   test(`${what} stops the build`, async () => {
     await assert.rejects(build({ ...BREAKPOINTS, ...tokens }, config), message)
   })
+
+test("a base value with its keys in another order is the same value", async () => {
+  const gap = {
+    $type: "dimension",
+    $value: { value: 16, unit: "px" },
+    $extensions: {
+      mode: { sm: { unit: "px", value: 16 }, md: { value: 24, unit: "px" } },
+    },
+  }
+  const css = await build({ ...BREAKPOINTS, gap }, order)
+  assert.equal(block(css, ":root")["--ds-gap"], "16px")
+})
 
 test("a token that reads a themed and a responsive token stops the build", async () => {
   await assert.rejects(

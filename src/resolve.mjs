@@ -2,6 +2,8 @@
 // per theme and one per breakpoint. A token keeps its values together in
 // `$extensions.mode`; this splits them into the contexts, and works out what
 // DTCG has no way to say (alpha on an alias, fluid sizes) on the way.
+import { isDeepStrictEqual } from "node:util"
+
 import { isObject, show } from "./config.mjs"
 import { matcher } from "./match.mjs"
 import {
@@ -82,7 +84,7 @@ export function createModel(tokens, config) {
         if (!(theme in mode))
           problems.push(`${id} has no value for the theme "${theme}"`)
     const base = themed ? baseTheme : order[0]
-    if (base in mode && show(mode[base]) !== show(token.$value))
+    if (base in mode && !isDeepStrictEqual(mode[base], token.$value))
       problems.push(
         `${id} has a $value that is not its "${base}" value; $value is the ${themed ? "default theme" : "smallest breakpoint"}'s`,
       )

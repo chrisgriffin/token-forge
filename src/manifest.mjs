@@ -22,9 +22,14 @@ export async function buildManifest(options) {
       list.map(input => [input[key], written(id, input).value]),
     )
   const base = flat(inputs.base)
-  const fluidOf = id =>
-    base.get(id)?.fluid ??
-    (base.has(id) && fluidOf(aliasOf(base.get(id).$value)))
+  // In rem when any token on the way to it is, as the CSS writes it.
+  const fluidOf = (id, rem = false) => {
+    if (!base.has(id)) return undefined
+    const { fluid, $value } = base.get(id)
+    const isRem = rem || model.isRem(id)
+    if (fluid) return { ...fluid, rem: fluid.rem || isRem }
+    return fluidOf(aliasOf($value), isRem)
+  }
   return [...model.tokens.values()].map(({ id, tier }) => {
     const fluid = fluidOf(id)
     const axis = model.axis(id)

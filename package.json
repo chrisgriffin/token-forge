@@ -20,6 +20,9 @@
     "url": "git+https://github.com/chrisgriffin/token-forge.git"
   },
   "type": "module",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org"
+  },
   "engines": {
     "node": ">=22"
   },
@@ -32,6 +35,9 @@
       "default": "./src/index.mjs"
     }
   },
+  "bin": {
+    "token-forge": "src/cli.mjs"
+  },
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -40,18 +46,16 @@
     "verify": "npm run format:check && npm run lint && npm test"
   },
   "prettier": "@chrisgriffin/config/prettier",
-  "devDependencies": {
-    "@chrisgriffin/config": "github:chrisgriffin/config#v1",
-    "eslint": "^9.39.5",
-    "prettier": "^3.10.3",
-    "typescript": "^5.9.0"
-  },
   "dependencies": {
     "@terrazzo/parser": "^2.11.0",
     "@terrazzo/plugin-css": "^2.11.0",
     "@terrazzo/token-tools": "^2.11.0"
   },
-  "bin": {
-    "token-forge": "src/cli.mjs"
+  "devDependencies": {
+    "@chrisgriffin/config": "github:chrisgriffin/config#v1",
+    "eslint": "^9.39.5",
+    "js-yaml": "^4.3.3",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.0"
   }
 }

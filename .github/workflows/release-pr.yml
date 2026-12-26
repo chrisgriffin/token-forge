@@ -1,0 +1,21 @@
+name: Release PR
+
+# Thin trigger stub: the job body is the public chrisgriffin/workflows repo's
+# _reusable-release-pr.yml at `develop`. On every push to develop it opens, or
+# updates, the rolling release/next pull request into main.
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+jobs:
+  release-pr:
+    # The called workflow cannot widen these. contents: write pushes
+    # release/next, pull-requests: write opens the pull request.
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: chrisgriffin/workflows/.github/workflows/_reusable-release-pr.yml@develop
+    secrets:
+      RELEASE_PR_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}

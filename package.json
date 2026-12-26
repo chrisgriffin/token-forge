@@ -1,0 +1,45 @@
+{
+  "name": "token-forge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Builds design tokens into CSS: themes, breakpoints, fluid sizes, alpha and contrast checks, on Terrazzo.",
+  "keywords": [
+    "design-tokens",
+    "dtcg",
+    "design-system",
+    "css-variables",
+    "terrazzo"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Chris Griffin",
+    "url": "https://chrisgriffin.io"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chrisgriffin/token-forge.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src"
+  ],
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "test": "node --test",
+    "verify": "npm run format:check && npm run lint && npm test"
+  },
+  "prettier": "@chrisgriffin/config/prettier",
+  "devDependencies": {
+    "@chrisgriffin/config": "github:chrisgriffin/config#v1",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3"
+  }
+}

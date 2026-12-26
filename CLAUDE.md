@@ -11,9 +11,10 @@ The fleet rules (spec, branch, commit, PR, and how a CI stub on [chrisgriffin/wo
 
 ## Where things are
 
-`src/source.mjs` reads the token files, `src/resolve.mjs` turns them into
-Terrazzo's input, `src/checks.mjs` holds what stops a build and
-`src/build.mjs` writes the CSS. Everything else reads the result of the build.
+`src/source.mjs` reads the token files, `src/resolve.mjs` feeds Terrazzo,
+`src/checks.mjs` stops a build, `src/build.mjs` writes the CSS; the
+rest reads the build. `src/figma/` writes Figma into the token files, and
+nothing imports it; its `plugin.mjs` runs in Figma and imports nothing.
 
 ## Integration branch
 

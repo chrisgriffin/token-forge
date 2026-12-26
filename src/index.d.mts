@@ -1,3 +1,45 @@
+/** How one Figma collection becomes tokens. */
+export interface FigmaCollection {
+  /** Which tokens it holds. Default: `"semantics"`. */
+  tier?: "primitives" | "semantics"
+  /** The group its names go under: `"color"` makes `bg/default` `color.bg.default`. */
+  group?: string
+  /** What its modes are. Left out, one mode is read. */
+  axis?: "theme" | "breakpoint"
+  /** With no `axis`, the mode to read. Default: the first. */
+  mode?: string
+  /** On a breakpoint axis, groups that are fluid between the first and last. */
+  fluid?: TokenPattern[]
+  /** On a breakpoint axis, groups that only take the last breakpoint's value. */
+  single?: TokenPattern[]
+}
+
+export type FigmaFiles = Record<
+  string,
+  {
+    /** The key in the file's address. */
+    key?: string
+    collections: Record<string, FigmaCollection>
+  }
+>
+
+export interface FigmaConfig {
+  files: FigmaFiles
+  /**
+   * Token ids for the variables and styles whose own name does not give one.
+   * `null` leaves one out. Default: none.
+   */
+  names?:
+    | Record<string, string | null>
+    | ((name: string) => string | null | undefined)
+  /** New number variables with no unit. Default: `["line-height", "opacity", "order", "z-index"]`. */
+  unitless?: TokenPattern[]
+  /** Numbers Figma holds out of 100 and the tokens out of 1. Default: `["opacity"]`. */
+  percent?: TokenPattern[]
+  /** Tokens the sync leaves alone. Default: none. */
+  ignore?: TokenPattern[]
+}
+
 /** A token or a group, with everything below it. `*` stands for one segment. */
 type TokenPattern = string
 
@@ -25,6 +67,8 @@ export interface Config {
   internal?: TokenPattern[]
   /** Color pairs that must pass WCAG AA in every theme. Default: none. */
   contrast?: ContrastPair[]
+  /** The Figma files `token-forge/figma` reads. Default: none. */
+  figma?: FigmaConfig | null
 }
 
 export interface ContrastPair {

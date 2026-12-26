@@ -6,11 +6,18 @@ import { isDeepStrictEqual } from "node:util"
 
 import { isObject, show } from "./config.mjs"
 import { matcher } from "./match.mjs"
-import { aliasesIn, aliasOf, fail, valuesOf } from "./source.mjs"
+import {
+  aliasesIn,
+  aliasOf,
+  fail,
+  typeIn,
+  valueAt,
+  valuesOf,
+} from "./source.mjs"
 
-const ALPHA = "token-forge.alpha"
-const FLUID = "token-forge.fluid"
-const GRADIENT = "token-forge.gradient"
+export const ALPHA = "token-forge.alpha"
+export const FLUID = "token-forge.fluid"
+export const GRADIENT = "token-forge.gradient"
 const EXTENSIONS = [ALPHA, FLUID, GRADIENT]
 const GRADIENT_KINDS = ["linear", "radial", "conic"]
 
@@ -33,6 +40,7 @@ export function createModel(tokens, config) {
   const { names: themes, default: baseTheme } = config.themes
   const order = config.breakpoints?.order ?? []
   const isRem = matcher(config.rem)
+  const typeOf = id => typeIn(tokens, id)
 
   // -------------------------------------------------------------------------
   // which values a token has, and which it follows
@@ -111,16 +119,7 @@ export function createModel(tokens, config) {
   // -------------------------------------------------------------------------
   // a token's value under one input
   // -------------------------------------------------------------------------
-  function raw(token, input) {
-    const mode = token.$extensions?.mode
-    if (!own.has(token.id)) return token.$value
-    if (own.get(token.id) === "theme") return mode[input.theme]
-    // Mobile first: a breakpoint with no value of its own keeps the last one.
-    const name = order
-      .slice(1, order.indexOf(input.breakpoint) + 1)
-      .findLast(n => n in mode)
-    return name === undefined ? token.$value : mode[name]
-  }
+  const raw = (token, input) => valueAt(token, input, order)
 
   // The value at the end of an alias chain, each link's alpha applied.
   // `visit` sees every token on the way.
@@ -238,13 +237,6 @@ export function createModel(tokens, config) {
     if (typeOf(token.id) !== "gradient")
       fail(`${token.id} has ${GRADIENT} and is not a gradient`)
     return { kind, angle }
-  }
-
-  /** A token's `$type`, or the one of the token it is an alias of. */
-  function typeOf(id, seen = []) {
-    const token = tokens.get(id)
-    if (!token || token.$type || seen.includes(id)) return token?.$type
-    return typeOf(aliasOf(token.$value), [...seen, id])
   }
 
   const cache = new Map()

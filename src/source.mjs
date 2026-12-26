@@ -2,7 +2,7 @@
 // never part of an id: `primitives/` holds raw values, `semantics/` what a
 // project uses, and `components/`, which is optional, one file per component.
 // Folders below a tier are free.
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
 import { ALIAS, isObject } from "./config.mjs"
@@ -106,6 +106,26 @@ export const valuesOf = token => [
   ...Object.values(token.$extensions?.mode ?? {}),
 ]
 
+/**
+ * A token's value in a theme and at a breakpoint. `order` is the breakpoints,
+ * smallest first: one with no value of its own keeps the one before it.
+ */
+export function valueAt(token, { theme, breakpoint }, order) {
+  const mode = token.$extensions?.mode ?? {}
+  if (Object.hasOwn(mode, theme)) return mode[theme]
+  const name = order
+    .slice(0, order.indexOf(breakpoint) + 1)
+    .findLast(n => Object.hasOwn(mode, n))
+  return name === undefined ? token.$value : mode[name]
+}
+
+/** A token's `$type`, or the one of the token it is an alias of. */
+export function typeIn(tokens, id, seen = []) {
+  const token = tokens.get(id)
+  if (!token || token.$type || seen.includes(id)) return token?.$type
+  return typeIn(tokens, aliasOf(token.$value), [...seen, id])
+}
+
 // `badge.json` holds `badge.…` and nothing else, so an id always says which
 // component it belongs to.
 function checkComponentFile(tree, file, groups) {
@@ -183,4 +203,49 @@ export function loadSource(dir) {
   for (const [id, token] of tokens)
     if (token.tier === "component") checkComponentToken(id, token, tokens)
   return tokens
+}
+
+/**
+ * The file a new token belongs in: the one in its tier that already holds the
+ * most of its groups. Undefined when none holds even the first.
+ */
+export function fileFor(tokens, id, tier) {
+  const path = id.split(".")
+  let best = { shared: 0 }
+  for (const token of tokens.values()) {
+    if (token.tier !== tier) continue
+    const other = token.id.split(".")
+    const apart = path.findIndex((key, i) => key !== other[i])
+    const shared = apart < 0 ? path.length : apart
+    if (shared > best.shared) best = { shared, file: token.file }
+  }
+  return best.file
+}
+
+/**
+ * Writes tokens back to the files under `dir`, and returns the files that
+ * changed. Each token has its `id` and `file`; one the file already holds
+ * keeps everything but its value and extensions.
+ */
+export function writeTokens(dir, tokens) {
+  const byFile = Map.groupBy(tokens, ({ file }) => file)
+  const written = []
+  for (const [file, changed] of byFile) {
+    const full = path.join(dir, file)
+    const tree = readJSON(full)
+    const before = JSON.stringify(tree)
+    for (const { id, $type, $value, $extensions } of changed) {
+      const keys = id.split(".")
+      const parent = keys.slice(0, -1).reduce((n, key) => (n[key] ??= {}), tree)
+      const node = (parent[keys.at(-1)] ??= { $type })
+      node.$value = $value
+      if ($extensions && Object.keys($extensions).length)
+        node.$extensions = $extensions
+      else delete node.$extensions
+    }
+    if (JSON.stringify(tree) === before) continue
+    writeFileSync(full, `${JSON.stringify(tree, null, 2)}\n`)
+    written.push(file)
+  }
+  return written
 }

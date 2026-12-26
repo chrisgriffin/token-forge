@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
+import { readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 
-import { loadSource } from "../src/source.mjs"
+import { fileFor, loadSource, writeTokens } from "../src/source.mjs"
 import { alias, number, project, px } from "./helpers/project.mjs"
 
 const load = files => loadSource(path.join(project(files), "tokens/json"))
@@ -184,4 +185,74 @@ test("a component cannot take the name of another tier's group", () => {
       load({ ...base, "components/inset.json": { inset: { x: button.bg } } }),
     /components\/inset\.json uses "inset", a primitive or semantic group/,
   )
+})
+
+test("a new token goes to the file that holds the most of its groups", () => {
+  const tokens = load({
+    ...base,
+    "semantics/a.json": { font: { size: { sm: px(1) } } },
+    "semantics/b.json": { font: { size: { body: { md: px(1) } } } },
+  })
+  for (const [id, tier, file] of [
+    ["font.size.lg", "semantic", "semantics/a.json"],
+    ["font.size.body.lg", "semantic", "semantics/b.json"],
+    ["font.weight.bold", "semantic", "semantics/a.json"],
+    ["spacing.24", "primitive", "primitives/space.json"],
+    ["spacing.24", "semantic", undefined],
+    ["blur.8", "primitive", undefined],
+  ])
+    assert.equal(fileFor(tokens, id, tier), file && path.join(file), id)
+})
+
+test("writing a token changes its value and nothing else in the file", () => {
+  const inset = {
+    $type: "dimension",
+    $description: "Inside a card.",
+    sm: {
+      $value: "{spacing.8}",
+      $description: "Tight.",
+      $extensions: { a: 1 },
+    },
+    md: { $value: "{spacing.16}" },
+  }
+  const dir = path.join(
+    project({ ...base, "semantics/space.json": { inset } }),
+    "tokens/json",
+  )
+  const file = "semantics/space.json"
+  const read = () => JSON.parse(readFileSync(path.join(dir, file), "utf8"))
+  const token = (id, $value, $extensions) => ({
+    id,
+    file,
+    $type: "dimension",
+    $value,
+    $extensions,
+  })
+  assert.deepEqual(
+    writeTokens(dir, [
+      token("inset.sm", "{spacing.16}", {}),
+      token("inset.lg.top", "{spacing.8}", { b: 2 }),
+    ]),
+    [file],
+  )
+  assert.deepEqual(read().inset, {
+    ...inset,
+    // Its type is still the group's.
+    sm: { $value: "{spacing.16}", $description: "Tight." },
+    lg: {
+      top: {
+        $type: "dimension",
+        $value: "{spacing.8}",
+        $extensions: { b: 2 },
+      },
+    },
+  })
+})
+
+test("a file whose tokens did not change is not written", () => {
+  const dir = path.join(project(base), "tokens/json")
+  const full = path.join(dir, "semantics/space.json")
+  const before = statSync(full).mtimeMs
+  assert.deepEqual(writeTokens(dir, [...loadSource(dir).values()]), [])
+  assert.equal(statSync(full).mtimeMs, before)
 })

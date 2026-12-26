@@ -14,6 +14,14 @@ export const DEFAULTS = {
   rem: ["font-size", "spacing", "radius"],
   internal: ["font-size"],
   contrast: [],
+  figma: null,
+}
+
+const FIGMA_DEFAULTS = {
+  names: {},
+  unitless: ["line-height", "opacity", "order", "z-index"],
+  percent: ["opacity"],
+  ignore: [],
 }
 
 export const ALIAS = /^\{([^{}]+)\}$/
@@ -108,6 +116,96 @@ function checkContrast(pairs) {
   }
 }
 
+function checkCollection(where, collection, { themes, breakpoints }) {
+  if (!isObject(collection))
+    fail(`${where} must be an object, got ${show(collection)}`)
+  noUnknownKeys(where, collection, [
+    "tier",
+    "group",
+    "axis",
+    "mode",
+    "fluid",
+    "single",
+  ])
+  const { tier = "semantics", group, axis, mode } = collection
+  if (!["primitives", "semantics"].includes(tier))
+    fail(
+      `${where} has the tier ${show(tier)}; it is "primitives" or "semantics"`,
+    )
+  for (const [key, value] of Object.entries({ group, mode }))
+    if (value !== undefined && (typeof value !== "string" || !value))
+      fail(`${where} has a "${key}" that is not a name: ${show(value)}`)
+  if (![undefined, "theme", "breakpoint"].includes(axis))
+    fail(`${where} has the axis ${show(axis)}; it is "theme" or "breakpoint"`)
+  if (axis && tier === "primitives")
+    fail(`${where} is primitives, which have one value; it takes no "axis"`)
+  if (axis && mode !== undefined)
+    fail(`${where} has an "axis", which reads every mode, and a "mode"`)
+  if (axis === "breakpoint" && !breakpoints)
+    fail(`${where} follows the breakpoints, and the config has none`)
+  if (axis === "theme" && themes.names.length < 2)
+    fail(`${where} follows the themes, and the config has one`)
+  const { fluid = [], single = [] } = collection
+  for (const [key, value] of Object.entries({ fluid, single })) {
+    stringList(`${where} "${key}"`, value)
+    if (value.length && axis !== "breakpoint")
+      fail(`${where} has "${key}", which needs "axis": "breakpoint"`)
+  }
+  return { tier, group, axis, mode, fluid, single }
+}
+
+function checkFigma(figma, config) {
+  if (figma === null) return null
+  if (!isObject(figma)) fail(`"figma" must be an object, got ${show(figma)}`)
+  noUnknownKeys('"figma"', figma, ["files", ...Object.keys(FIGMA_DEFAULTS)])
+  const { files } = figma
+  if (!isObject(files) || !Object.keys(files).length)
+    fail(`"figma.files" must name at least one file, got ${show(files)}`)
+  const checked = {}
+  for (const [name, file] of Object.entries(files)) {
+    const where = `"figma.files.${name}"`
+    if (!isObject(file)) fail(`${where} must be an object, got ${show(file)}`)
+    noUnknownKeys(where, file, ["key", "collections"])
+    if (file.key !== undefined && (typeof file.key !== "string" || !file.key))
+      fail(`${where} has a "key" that is not a file key: ${show(file.key)}`)
+    if (!isObject(file.collections) || !Object.keys(file.collections).length)
+      fail(
+        `${where} must name its "collections", got ${show(file.collections)}`,
+      )
+    checked[name] = {
+      key: file.key,
+      collections: Object.fromEntries(
+        Object.entries(file.collections).map(([collection, value]) => [
+          collection,
+          checkCollection(
+            `"figma.files.${name}.collections.${collection}"`,
+            value,
+            config,
+          ),
+        ]),
+      ),
+    }
+  }
+  const { names, ...lists } = Object.fromEntries(
+    Object.entries(FIGMA_DEFAULTS).map(([key, value]) => [
+      key,
+      figma[key] ?? value,
+    ]),
+  )
+  for (const [key, value] of Object.entries(lists))
+    stringList(`"figma.${key}"`, value)
+  if (typeof names !== "function") {
+    if (!isObject(names))
+      fail(`"figma.names" must be an object or a function, got ${show(names)}`)
+    for (const [name, id] of Object.entries(names))
+      if (id !== null && (typeof id !== "string" || !id))
+        fail(
+          `"figma.names" gives ${name} the id ${show(id)}; it takes a token id, or null for none`,
+        )
+  }
+  return { files: checked, names, ...lists }
+}
+
 /**
  * A config with every option checked and every default filled in. Passing the
  * result in again returns the same options.
@@ -134,7 +232,13 @@ export function defineConfig(input) {
   const breakpoints = checkBreakpoints(config.breakpoints)
   const both = breakpoints?.order.find(name => themes.names.includes(name))
   if (both) fail(`"${both}" is both a theme and a breakpoint`)
-  return { ...config, themes, breakpoints, fluid: checkFluid(config.fluid) }
+  return {
+    ...config,
+    themes,
+    breakpoints,
+    fluid: checkFluid(config.fluid),
+    figma: checkFigma(config.figma, { themes, breakpoints }),
+  }
 }
 
 /** The config in a project's `tokens.config.mjs`. */

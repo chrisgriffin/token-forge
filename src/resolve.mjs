@@ -2,23 +2,17 @@
 // per theme and one per breakpoint. A token keeps its values together in
 // `$extensions.mode`; this splits them into the contexts, and works out what
 // DTCG has no way to say (alpha on an alias, fluid sizes) on the way.
+import { isObject, show } from "./config.mjs"
 import { matcher } from "./match.mjs"
-import { aliasesIn, aliasOf, valuesOf } from "./source.mjs"
+import { aliasesIn, aliasOf, fail, valuesOf } from "./source.mjs"
 
-export const ALPHA = "token-forge.alpha"
-export const FLUID = "token-forge.fluid"
-export const GRADIENT = "token-forge.gradient"
+const ALPHA = "token-forge.alpha"
+const FLUID = "token-forge.fluid"
+const GRADIENT = "token-forge.gradient"
 const EXTENSIONS = [ALPHA, FLUID, GRADIENT]
 const GRADIENT_KINDS = ["linear", "radial", "conic"]
 
-const REM_PX = 16
-
-const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v)
-const show = value => JSON.stringify(value)
-
-const fail = message => {
-  throw new Error(`tokens: ${message}`)
-}
+export const REM_PX = 16
 
 /** Throws every problem at once, one per line. */
 export function report(problems) {

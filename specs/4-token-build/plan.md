@@ -17,7 +17,7 @@ All new, placed by `src/` (what ships) and `test/` (tests). Terrazzo 2.11 does p
 ## Edge cases
 
 | Input or state | Behavior | Test |
-|---|---|---|
+| --- | --- | --- |
 | One id in two files or two tiers | throws, naming both files | `test/source.test.mjs` |
 | A token inside a token | throws | `test/source.test.mjs` |
 | No `components/` folder | an empty tier | `test/source.test.mjs` |

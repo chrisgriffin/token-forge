@@ -3,8 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
-import { defineConfig, loadConfig } from "./config.mjs"
-import { loadSource, SOURCE_DIR } from "./source.mjs"
+import { openProject } from "./project.mjs"
 
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
@@ -21,15 +20,14 @@ export function unusedNames(names, css) {
  * property names. Reads every .css and .scss file in the folder.
  */
 export async function unusedComponentTokens({
-  cwd = process.cwd(),
-  config,
   stylesheets = "components",
+  ...options
 } = {}) {
-  const { prefix } = config ? defineConfig(config) : await loadConfig(cwd)
-  const names = [...loadSource(path.resolve(cwd, SOURCE_DIR)).values()]
+  const { root, tokens, nameOf } = await openProject(options)
+  const names = [...tokens.values()]
     .filter(({ tier }) => tier === "component")
-    .map(({ id }) => `--${prefix}-${id.replaceAll(".", "-")}`)
-  const dir = path.resolve(cwd, stylesheets)
+    .map(({ id }) => nameOf(id))
+  const dir = path.resolve(root, stylesheets)
   const css = readdirSync(dir, { recursive: true })
     .filter(file => /\.s?css$/.test(file))
     .map(file => readFileSync(path.join(dir, file), "utf8"))

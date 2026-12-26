@@ -14,7 +14,7 @@ A project keeps its DTCG token files under `tokens/json/<tier>/` and one `tokens
 - **Extensions:** `token-forge.alpha`, `token-forge.fluid`, `token-forge.gradient`, all flat keys.
 - **Output:** primitives and `internal` groups never ship. A token that is one alias of a shipped token is a `var()`. Every other value is written out.
 - **Checks:** Terrazzo's recommended rules as errors, kebab-case ids, sRGB, contrast pairs in every theme, 12px minimum for text styles and their fluid minimum, every color in every theme unless listed in `fixedColors`, and semantic colors, fonts and curves aliasing a primitive.
-- **Config:** `prefix`, `themes`, `fixedColors`, `breakpoints`, `fluid`, `rem`, `internal`, `contrast`, `figma`.
+- **Config:** `prefix`, `themes`, `fixedColors`, `breakpoints`, `fluid`, `rem`, `internal`, `contrast`. The `figma` option comes with the Figma entry point, in #5.
 
 ## Success criteria
 

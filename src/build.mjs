@@ -11,7 +11,7 @@
 // Every other value is written out, so nothing in the CSS names a token that
 // is not in it.
 import path from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { pathToFileURL } from "node:url"
 
 import {
   build as terrazzoBuild,
@@ -24,10 +24,10 @@ import css from "@terrazzo/plugin-css"
 import { generateShorthand, transformCSSValue } from "@terrazzo/token-tools/css"
 
 import { checkSource, lintRules, nameContrastPairs } from "./checks.mjs"
-import { defineConfig, loadConfig } from "./config.mjs"
 import { matcher } from "./match.mjs"
+import { openProject } from "./project.mjs"
 import { clampText, createModel, sizeText } from "./resolve.mjs"
-import { loadSource, SOURCE_DIR } from "./source.mjs"
+import { fail, SOURCE_DIR } from "./source.mjs"
 
 export const CSS_FILE = "tokens/css/tokens.css"
 
@@ -80,9 +80,7 @@ function ownProperties() {
     for (const property of names) {
       const other = owner.get(property) ?? id
       if (other !== id)
-        throw new Error(
-          `tokens: ${other} and ${id} are both ${property}; rename one`,
-        )
+        fail(`${other} and ${id} are both ${property}; rename one`)
       owner.set(property, id)
     }
   }
@@ -95,9 +93,7 @@ function checkReferences(contents, prefix) {
   )
   for (const [, name] of contents.matchAll(/var\(\s*(--[\w-]+)/g))
     if (name.startsWith(`--${prefix}-`) && !declared.has(name))
-      throw new Error(
-        `tokens: the CSS reads var(${name}), and no shipped token is ${name}`,
-      )
+      fail(`the CSS reads var(${name}), and no shipped token is ${name}`)
 }
 
 // Terrazzo lints one value per token, so each theme and breakpoint is a run.
@@ -157,15 +153,13 @@ function permutations(model, isShipped) {
 }
 
 /** Reads, checks and builds a project's tokens. */
-export async function compile({ cwd = process.cwd(), config } = {}) {
-  const root = path.resolve(cwd instanceof URL ? fileURLToPath(cwd) : cwd)
-  const options = config ? defineConfig(config) : await loadConfig(root)
-  const model = createModel(loadSource(path.join(root, SOURCE_DIR)), options)
+export async function compile(options) {
+  const { root, config, tokens: source, nameOf } = await openProject(options)
+  const model = createModel(source, config)
 
-  const isInternal = matcher(options.internal)
+  const isInternal = matcher(config.internal)
   const isShipped = id =>
     model.tokens.get(id).tier !== "primitive" && !isInternal(id)
-  const nameOf = id => `--${options.prefix}-${id.replaceAll(".", "-")}`
   const own = ownProperties()
 
   const logger = new Logger({ level: "warn" })
@@ -173,7 +167,7 @@ export async function compile({ cwd = process.cwd(), config } = {}) {
   const terrazzo = terrazzoConfig(
     {
       outDir: path.posix.dirname(CSS_FILE),
-      lint: { rules: lintRules(options) },
+      lint: { rules: lintRules(config) },
       plugins: [
         css({
           filename: path.posix.basename(CSS_FILE),
@@ -218,7 +212,7 @@ export async function compile({ cwd = process.cwd(), config } = {}) {
     logger,
   })
   const contents = String(outputFiles[0].contents)
-  checkReferences(contents, options.prefix)
+  checkReferences(contents, config.prefix)
 
   // A token's value under an input, written out in full, and a text style's
   // parts beside its shorthand.

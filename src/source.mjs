@@ -5,21 +5,21 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
-import { ALIAS } from "./config.mjs"
+import { ALIAS, isObject } from "./config.mjs"
 
 export const SOURCE_DIR = "tokens/json"
 
 /** Each tier's folder and the name its tokens carry in the manifest. */
-export const TIERS = {
+const TIERS = {
   primitives: "primitive",
   semantics: "semantic",
   components: "component",
 }
 
-const fail = message => {
+/** Stops the build over the token files. */
+export const fail = message => {
   throw new Error(`tokens: ${message}`)
 }
-const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v)
 
 // What a group may say about itself. Anything else that starts with `$` is a
 // DTCG feature this loader does not read (`$extends`, `$root`, `$ref`), and a
@@ -33,7 +33,7 @@ const GROUP_KEYS = [
 ]
 
 /** Every file in a tier, in path order. */
-export function tierFiles(dir, tier) {
+function tierFiles(dir, tier) {
   const root = path.join(dir, tier)
   if (!existsSync(root)) return []
   return readdirSync(root, { recursive: true })
@@ -46,7 +46,7 @@ export function tierFiles(dir, tier) {
  * Each token in a tree, as `[id, token]`. A token takes its group's `$type`
  * when it has none, and one that holds another token throws.
  */
-export function tokenEntries(node, { file = "", type } = {}, trail = []) {
+function tokenEntries(node, { file = "", type } = {}, trail = []) {
   const id = trail.join(".")
   const where = file && ` (${file})`
   if (!isObject(node))
@@ -145,7 +145,7 @@ function checkComponentToken(id, token, tokens) {
  * primitives, then semantics, then components, in the order the files hold
  * them. Each carries its `id`, its `tier` and the `file` it came from.
  */
-export function loadSource(dir = SOURCE_DIR) {
+export function loadSource(dir) {
   const tokens = new Map()
   const groups = new Set()
   for (const [folder, tier] of Object.entries(TIERS)) {

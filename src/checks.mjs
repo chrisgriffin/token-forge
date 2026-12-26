@@ -5,7 +5,7 @@ import { RECOMMENDED_CONFIG } from "@terrazzo/parser"
 
 import { DEFAULTS } from "./config.mjs"
 import { matcher } from "./match.mjs"
-import { report } from "./resolve.mjs"
+import { REM_PX, report } from "./resolve.mjs"
 import { aliasesIn, aliasOf, valuesOf } from "./source.mjs"
 
 const MIN_FONT_PX = 12
@@ -26,7 +26,7 @@ export function lintRules({ contrast }) {
     "core/max-gamut": ["error", { gamut: "srgb" }],
     "a11y/min-font-size": [
       "error",
-      { minSizePx: MIN_FONT_PX, minSizeRem: MIN_FONT_PX / 16 },
+      { minSizePx: MIN_FONT_PX, minSizeRem: MIN_FONT_PX / REM_PX },
     ],
     ...(contrast.length && {
       "a11y/min-contrast": ["error", { level: "AA", pairs: contrast }],

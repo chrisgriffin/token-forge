@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { test } from "node:test"
 
 import { unusedNames } from "../src/component-tokens.mjs"
@@ -51,7 +52,11 @@ test("the component tokens no stylesheet uses are listed", async () => {
   write("ui/button/notes.md", "var(--ds-button-bg)")
   const config = { prefix: "ds" }
   assert.deepEqual(
-    await unusedComponentTokens({ cwd, config, stylesheets: "ui" }),
+    await unusedComponentTokens({
+      cwd: pathToFileURL(cwd),
+      config,
+      stylesheets: "ui",
+    }),
     ["--ds-button-bg"],
   )
   await assert.rejects(unusedComponentTokens({ cwd, config }), /components/)

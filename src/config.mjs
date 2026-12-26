@@ -4,7 +4,7 @@ import { existsSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-export const CONFIG_FILE = "tokens.config.mjs"
+const CONFIG_FILE = "tokens.config.mjs"
 
 export const DEFAULTS = {
   themes: { names: ["light", "dark"], default: "light" },
@@ -21,8 +21,9 @@ export const ALIAS = /^\{([^{}]+)\}$/
 const fail = message => {
   throw new Error(`token-forge config: ${message}`)
 }
-const show = value => JSON.stringify(value) ?? String(value)
-const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v)
+export const show = value => JSON.stringify(value) ?? String(value)
+export const isObject = v =>
+  v !== null && typeof v === "object" && !Array.isArray(v)
 const isName = v => typeof v === "string" && /^[a-z0-9][a-z0-9-]*$/.test(v)
 
 function noUnknownKeys(where, value, known) {
@@ -137,10 +138,10 @@ export function defineConfig(input) {
 }
 
 /** The config in a project's `tokens.config.mjs`. */
-export async function loadConfig(cwd = process.cwd()) {
-  const file = path.resolve(cwd, CONFIG_FILE)
+export async function loadConfig(root) {
+  const file = path.join(root, CONFIG_FILE)
   if (!existsSync(file))
-    throw new Error(`token-forge: no ${CONFIG_FILE} in ${path.resolve(cwd)}`)
+    throw new Error(`token-forge: no ${CONFIG_FILE} in ${root}`)
   const { default: config } = await import(pathToFileURL(file).href)
   if (config === undefined)
     fail(`${CONFIG_FILE} has no default export; export defineConfig({ … })`)

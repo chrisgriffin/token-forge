@@ -128,7 +128,7 @@ test("a pattern names a token and everything below it", () => {
     ["font-size", "font-size.md", true],
     ["font-size", "font-size", true],
     ["font-size", "font-sizes.md", false],
-    ["color.gradient.**", "color.gradient.rainbow.default", true],
+    ["color.gradient.**", "color.gradient.hero.default", true],
     ["color.gradient.**", "color.fg.default", false],
     ["color.*.default", "color.fg.default", true],
     ["color.*.default", "color.fg.link.default", false],

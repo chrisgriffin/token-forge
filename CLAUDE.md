@@ -13,8 +13,8 @@ The fleet rules (spec, branch, commit, PR, and how a CI stub on [chrisgriffin/wo
 ## Integration branch
 
 `develop`. `main` is the release branch: merging the rolling `release/next` pull
-request cuts the release, so never hand-bump `version`. The package stays
-`private` until its first release. How, and what that one needs:
+request cuts the release, so never hand-bump `version` outside a hotfix. The
+package stays `private` until its first release. How, and what that one needs:
 [`docs/releasing.md`](docs/releasing.md).
 
 ## Repo rules

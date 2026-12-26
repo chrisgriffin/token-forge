@@ -31,11 +31,7 @@ const STUBS = {
   },
   "release-pr.yml": {
     calls: "release-pr",
-    permissions: {
-      contents: "write",
-      "pull-requests": "write",
-      statuses: "write",
-    },
+    permissions: { contents: "write", "pull-requests": "write" },
     secrets: ["RELEASE_PR_TOKEN"],
   },
   "sync-main-to-develop.yml": {

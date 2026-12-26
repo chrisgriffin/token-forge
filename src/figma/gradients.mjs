@@ -89,8 +89,24 @@ export function syncGradients(context) {
     const inStops =
       own < 1 &&
       stops.every(s => near(s.alias ? opacity : drawn(s.rgba)[3], own))
+    // Or code holds the paint's opacity in its stop colors, as a stop Figma
+    // left alone shows: every stop then takes it, and the alpha stays.
+    const colored = ([r, g, b, a]) => [
+      r,
+      g,
+      b,
+      Math.min(1, (a * opacity) / own),
+    ]
+    const inColors =
+      !inStops &&
+      !near(own, opacity) &&
+      stops.every(s => !s.alias && s.rgba[3] * opacity <= own + 0.005) &&
+      stops.some((s, i) => {
+        const old = oldAt(s, i)
+        return old && sameStop(old.color, 1, colored(s.rgba), input)
+      })
     const alpha =
-      inStops || near(own, opacity)
+      inStops || inColors || near(own, opacity)
         ? alphaNow
         : opacity < 1
           ? opacity
@@ -98,7 +114,11 @@ export function syncGradients(context) {
     const value = stops.map((stop, i) => {
       const position = oldAt(stop, i)?.position ?? stop.position
       if (stop.alias) return { color: aliasTo(stop), position }
-      const rgba = inStops ? [...stop.rgba.slice(0, 3), 1] : stop.rgba
+      const rgba = inStops
+        ? [...stop.rgba.slice(0, 3), 1]
+        : inColors
+          ? colored(stop.rgba)
+          : stop.rgba
       const old = Array.isArray(before) ? before[i]?.color : undefined
       if (sameStop(old, 1, rgba, input)) return { color: old, position }
       const color = literalOf({ rgba }, "color")

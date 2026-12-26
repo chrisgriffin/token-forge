@@ -1396,6 +1396,48 @@ test("a gradient's own opacity is its token-forge.alpha (#12)", async () => {
   )
 })
 
+test("a stop Figma left alone keeps code's fade in its color (#12)", async () => {
+  const files = {
+    "primitives/shade.json": {
+      shade: {
+        "red-30": { $type: "color", $value: srgb(1, 0, 0, 0.3) },
+        "blue-30": { $type: "color", $value: srgb(0, 0.2, 0.6, 0.3) },
+      },
+    },
+  }
+  const shaded = (...colors) => ({
+    image: {
+      hero: {
+        $type: "gradient",
+        $value: colors.map((color, i) => ({ color, position: i })),
+        $extensions: { [GRADIENT]: { angle: 90 } },
+      },
+    },
+  })
+  const red = stop(0, 1, 0, 0)
+  const blue = stop(1, 0, 0.2, 0.6)
+  const hero = (...stops) => paint("image/hero", { stops, opacity: 0.3 })
+  const both = shaded("{shade.red-30}", "{shade.red-30}")
+  nothing(await sync(both, paints(hero(red, stop(1, 1, 0, 0))), { files }))
+
+  // An alias stop: the edited one takes the primitive at that fade.
+  const run = await sync(both, paints(hero(red, blue)), { files })
+  assert.deepEqual(problemsOf(run), {})
+  assert.deepEqual(
+    run.more.image.hero,
+    shaded("{shade.red-30}", "{shade.blue-30}").image.hero,
+  )
+
+  // A literal stop: the edited one is that color at that fade.
+  const see = srgb(1, 0, 0, 0.3)
+  const { more } = await sync(shaded(see, see), paints(hero(red, blue)))
+  assert.deepEqual(more.image.hero.$value, [
+    { color: see, position: 0 },
+    { color: srgb(0, 0.2, 0.6, 0.3), position: 1 },
+  ])
+  assert.equal(more.image.hero.$extensions[ALPHA], undefined)
+})
+
 test("a gradient's stops, kind and angle are read", async () => {
   const { more } = await sync(
     HERO,

@@ -38,6 +38,7 @@ export function createModel(tokens, config) {
   const own = new Map() // id → "theme" | "breakpoint"
   const problems = []
   for (const [id, token] of tokens) {
+    if (!typeOf(id)) problems.push(`${id} has no $type, on it or on its group`)
     const unknown = Object.keys(token.$extensions ?? {}).find(
       key => key.startsWith("token-forge.") && !EXTENSIONS.includes(key),
     )
@@ -209,9 +210,15 @@ export function createModel(tokens, config) {
     }
   }
 
-  function gradientOf(token) {
+  // Its own, or that of the token it is an alias of.
+  function gradientOf(token, input, seen = []) {
     const gradient = extensionOf(token, GRADIENT)
-    if (gradient === undefined) return undefined
+    if (gradient === undefined) {
+      const target = tokens.get(aliasOf(raw(token, input)))
+      return target && !seen.includes(target)
+        ? gradientOf(target, input, [...seen, target])
+        : undefined
+    }
     const {
       kind = "linear",
       angle,
@@ -247,16 +254,19 @@ export function createModel(tokens, config) {
         new Map(
           [...tokens].map(([id, token]) => {
             const value = raw(token, input)
-            const $value =
-              extensionOf(token, ALPHA) === undefined
-                ? value
-                : withAlpha(follow(value, input, id), token, input)
+            // One of these changes the value, so it is no longer an alias.
+            const changed = [ALPHA, GRADIENT].some(
+              key => extensionOf(token, key) !== undefined,
+            )
+            const $value = changed
+              ? withAlpha(follow(value, input, id), token, input)
+              : value
             return [
               id,
               {
                 $value,
                 fluid: fluidOf(token, input),
-                gradient: gradientOf(token),
+                gradient: gradientOf(token, input),
               },
             ]
           }),
@@ -292,13 +302,15 @@ export function createModel(tokens, config) {
     for (const [id, { $value }] of flat(input)) {
       if (axis(id) !== wanted) continue
       const { $description, $deprecated } = tokens.get(id)
+      // It becomes a CSS comment, which it must not end.
+      const comment = $description?.replaceAll("*/", "* /")
       const path = id.split(".")
       const parent = path.slice(0, -1).reduce((n, key) => (n[key] ??= {}), root)
       parent[path.at(-1)] = JSON.parse(
         JSON.stringify({
           $type: typeOf(id),
           $value,
-          $description,
+          $description: comment,
           $deprecated,
         }),
       )

@@ -79,7 +79,7 @@ Only `prefix` is required.
 | `fixedColors` | `[]` | Semantic colors with one value for every theme. Every other one needs a value per theme. |
 | `breakpoints` | `null` | `{ order: ["sm", "md"], from: "breakpoint" }`: the names, smallest first, and the token group that holds their widths. `from` is `"breakpoint"` when left out. |
 | `fluid` | `null` | `{ viewport: [min, max] }`: the two widths a fluid size grows between, each a number of px or an alias. |
-| `rem` | `["font-size", "spacing", "radius"]` | Sizes in px that are written in rem, at 16px to 1rem. |
+| `rem` | `["font-size", "spacing", "radius"]` | Sizes in px that are written in rem, at 16px to 1rem. A token that points at one is in rem too. |
 | `internal` | `["font-size"]` | Semantic tokens that never ship. Text styles carry the font sizes instead. |
 | `contrast` | `[]` | Color pairs that must pass WCAG AA in every theme: `{ foreground, background, largeText }`. Large text passes at 3:1, and the rest at 4.5:1. |
 
@@ -92,6 +92,7 @@ A build stops, and names each problem, when:
 - a contrast pair fails in any theme, or has a see-through color in it
 - a text style is under 12px, at the small end of a fluid size too
 - two files define the same token, or two tokens make the same property name
+- a token has no `$type`, on it or on its group
 - a primitive points at another tier, or has a value per theme
 - a semantic color, font family or easing curve has a value of its own where it should be an alias
 - a color is outside sRGB, or an id is not kebab-case

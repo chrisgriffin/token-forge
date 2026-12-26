@@ -50,17 +50,23 @@ function gradientText({ kind, angle }, stops) {
  * `isShipped`, an alias of a shipped token is its `var()`; without, every
  * value is written out.
  */
-function cssValue(model, token, options, isShipped = () => false) {
+function cssValue(
+  model,
+  token,
+  options,
+  isShipped = () => false,
+  fromRem = false,
+) {
   const { tokensSet, permutation } = options
   const { fluid, gradient } = model.flat(permutation).get(token.id)
   if (fluid) return clampText(fluid)
+  const rem = fromRem || model.isRem(token.id)
   const target = tokensSet[token.aliasChain?.[0]]
   if (target)
     return isShipped(target.id)
       ? transformCSSValue(token, options)
-      : cssValue(model, target, options, isShipped)
-  if (isPx(token) && model.isRem(token.id))
-    return sizeText(token.$value.value, true)
+      : cssValue(model, target, options, isShipped, rem)
+  if (isPx(token)) return sizeText(token.$value.value, rem)
   const value = transformCSSValue(token, {
     ...options,
     transformAlias: part => cssValue(model, part, options),
@@ -91,7 +97,8 @@ function checkReferences(contents, prefix) {
   const declared = new Set(
     [...contents.matchAll(/^\s*(--[\w-]+):/gm)].map(([, name]) => name),
   )
-  for (const [, name] of contents.matchAll(/var\(\s*(--[\w-]+)/g))
+  const code = contents.replace(/\/\*[\s\S]*?\*\//g, "")
+  for (const [, name] of code.matchAll(/var\(\s*(--[\w-]+)/g))
     if (name.startsWith(`--${prefix}-`) && !declared.has(name))
       fail(`the CSS reads var(${name}), and no shipped token is ${name}`)
 }

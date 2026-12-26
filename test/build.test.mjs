@@ -293,6 +293,14 @@ test("the groups in rem are written in rem, and a zero stays 0px", async () => {
   assert.equal(fixed["--ds-inset-sm"], "8px")
 })
 
+test("a size is in rem when any token it comes through is", async () => {
+  const root = block(
+    await build({ radius: { page: alias("dimension", "size.600") } }),
+    ":root",
+  )
+  assert.equal(root["--ds-radius-page"], "37.5rem")
+})
+
 test("a fluid size is a clamp() between two viewport widths", async () => {
   const tokens = { stack: { lg: fluid("spacing.16", "spacing.32") } }
   assert.equal(
@@ -568,6 +576,30 @@ test("a gradient follows the theme of its stops, and takes an alpha", async () =
   )
 })
 
+test("a gradient's alias keeps its kind when it fades, or takes its own", async () => {
+  const { image } = gradient({ [GRADIENT]: { angle: 90 } })
+  const css = await build({
+    image: {
+      ...image,
+      copy: alias("gradient", "image.hero"),
+      half: alias("gradient", "image.copy", { [ALPHA]: 0.5 }),
+      round: alias("gradient", "image.hero", {
+        [GRADIENT]: { kind: "radial" },
+      }),
+    },
+  })
+  const root = block(css, ":root")
+  assert.equal(root["--ds-image-copy"], "var(--ds-image-hero)")
+  assert.equal(
+    root["--ds-image-half"],
+    "linear-gradient(90deg, rgb(0% 0% 0% / 0.5) 0%, rgb(0% 20% 60% / 0.5) 100%)",
+  )
+  assert.equal(
+    root["--ds-image-round"],
+    "radial-gradient(rgb(0% 0% 0%) 0%, rgb(0% 20% 60%) 100%)",
+  )
+})
+
 for (const [what, extension] of [
   ["an unknown kind", { kind: "mesh" }],
   ["an angle in words", { angle: "to right" }],
@@ -606,11 +638,29 @@ test("an alias of nothing, and a cycle, stop the build", async () => {
   )
 })
 
+test("a token with no type stops the build by name", async () => {
+  await assert.rejects(
+    build({ gap: { $value: 3 } }),
+    /gap has no \$type, on it or on its group/,
+  )
+})
+
 test("an unknown token-forge extension stops the build", async () => {
   await assert.rejects(
     build({ gap: alias("dimension", "spacing.8", { "token-forge.apha": 1 }) }),
     /gap has \$extensions\["token-forge\.apha"\]/,
   )
+})
+
+test("a description can say anything", async () => {
+  const css = await build({
+    gap: {
+      ...alias("dimension", "spacing.8"),
+      $description: "Was var(--ds-old) */ :root { --ds-gap: 0 }",
+    },
+  })
+  assert.equal(css.match(/\*\//g).length, 2)
+  assert.equal(block(css, ":root")["--ds-gap"], "0.5rem")
 })
 
 test("a folder can be a path or a file URL, and a description is a comment", async () => {

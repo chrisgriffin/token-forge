@@ -59,8 +59,8 @@ function cssValue(
 ) {
   const { tokensSet, permutation } = options
   const { fluid, gradient } = model.flat(permutation).get(token.id)
-  if (fluid) return clampText(fluid)
   const rem = fromRem || model.isRem(token.id)
+  if (fluid) return clampText({ ...fluid, rem: fluid.rem || rem })
   const target = tokensSet[token.aliasChain?.[0]]
   if (target)
     return isShipped(target.id)

@@ -108,6 +108,31 @@ test("a fluid size has its two ends, through an alias too", () => {
   }
 })
 
+test("a rem alias of a hidden fluid size in px has its ends in rem", async () => {
+  const fluidCwd = withSemantics(
+    { spacing: { stack: alias("dimension", "size.fluid") } },
+    {
+      "primitives/fluid.json": {
+        size: {
+          fluid: alias("dimension", "size.1000", {
+            "token-forge.fluid": { min: "{size.600}", max: "{size.1000}" },
+          }),
+        },
+      },
+    },
+  )
+  const list = await buildManifest({
+    cwd: fluidCwd,
+    config: { prefix: "ds", fluid: { viewport: [600, 1400] } },
+  })
+  const stack = list.find(token => token.id === "spacing.stack")
+  assert.equal(stack.value, "clamp(37.5rem, 18.75rem + 50vw, 62.5rem)")
+  assert.deepEqual(stack.fluid, { min: "37.5rem", max: "62.5rem" })
+  // The hidden size itself stays in px.
+  const size = list.find(token => token.id === "size.fluid")
+  assert.deepEqual(size.fluid, { min: "600px", max: "1000px" })
+})
+
 test("a text style has one value and its parts", () => {
   const { value, parts } = entry("typography.body")
   assert.equal(value, '400 1rem/1.5 "Inter", sans-serif')

@@ -20,24 +20,18 @@ export function syncGradients(context) {
     attempt,
   } = context
 
-  // One paint style per theme, `<name>/<theme>`, is one token.
-  function gradientsById() {
-    const byId = new Map()
+  // One paint style per theme, `<name>/<theme>`, is one token. Each name is
+  // read on its own, so a second name for an id is held to the first's value.
+  function gradientsByName() {
+    const byName = new Map()
     for (const style of snapshot.gradients) {
       const parts = style.name.split("/")
       const theme = themes.names.includes(parts.at(-1)) ? parts.at(-1) : null
       const name = theme ? parts.slice(0, -1).join("/") : style.name
-      attempt(
-        name,
-        () => variableId(name),
-        id => {
-          const found = byId.get(id) ?? { name, styles: new Map() }
-          byId.set(id, found)
-          found.styles.set(theme, style)
-        },
-      )
+      const styles = byName.get(name) ?? new Map()
+      byName.set(name, styles.set(theme, style))
     }
-    return byId
+    return byName
   }
 
   // Figma draws a token's alpha into the color, or leaves it out.
@@ -133,10 +127,10 @@ export function syncGradients(context) {
     )
   }
 
-  for (const [id, found] of gradientsById())
+  for (const [name, styles] of gradientsByName())
     attempt(
-      found.name,
-      () => id,
-      () => syncGradient(id, found),
+      name,
+      () => variableId(name),
+      id => syncGradient(id, { styles }),
     )
 }

@@ -1,0 +1,20 @@
+name: Sync main to develop
+
+# Thin trigger stub: the job body is the public chrisgriffin/workflows repo's
+# _reusable-sync-main-to-develop.yml at `develop`. After every push to main (a
+# merged release) it puts main back into develop, so the two never diverge.
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  sync:
+    # contents: write pushes the merge, pull-requests: write opens a pull
+    # request when it cannot be pushed.
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: chrisgriffin/workflows/.github/workflows/_reusable-sync-main-to-develop.yml@develop
+    secrets:
+      RELEASE_PR_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}

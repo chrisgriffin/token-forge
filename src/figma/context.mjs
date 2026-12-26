@@ -170,9 +170,10 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
 
   /**
    * A ref as `{ value, alpha }` for a token, `token` being what `id` is today.
-   * `follow` gives the plain ref at the end of an alias inside the snapshot.
+   * `follow` gives the plain ref at the end of an alias inside the snapshot,
+   * `step` the ref one alias on.
    */
-  function read(ref, { id, $type, tier, token, input, follow }) {
+  function read(ref, { id, $type, tier, token, input, follow, step }) {
     const now = token && valueAt(token, input, order)
     const nowAlpha = token?.$extensions?.[ALPHA]
     let plain = ref
@@ -186,6 +187,11 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
         plain = color
         alpha = alphaOf(opacity, nowAlpha)
       }
+    }
+    // A name that points at another name for the same id is read as that one.
+    for (let hops = 0; plain.alias && hops < 10; hops++) {
+      if (aliasTo(plain) !== `{${id}}`) break
+      plain = step?.(plain) ?? plain
     }
     // A primitive is written plain, even where Figma has one alias another.
     if (plain.alias && tier === "primitive" && aliasOf(now) === undefined)

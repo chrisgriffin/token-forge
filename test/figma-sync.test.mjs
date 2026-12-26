@@ -818,6 +818,66 @@ test("two names for one id with two values are a conflict (#10)", async () => {
   assert.equal(read("semantics/base.json").inset.md.$value, "{spacing.24}")
 })
 
+test("a name that points at the other name for its id agrees (#10)", async () => {
+  const config = withFigma({ figma: { names: { "pad/x": "inset.md" } } })
+  const pad = ["pad/x", one("FLOAT", { number: 24 })]
+  const inset = [
+    "inset/md",
+    one("FLOAT", { alias: "pad/x", collection: "static" }),
+  ]
+  for (const pair of [
+    [pad, inset],
+    [inset, pad],
+  ]) {
+    const run = await sync(
+      {},
+      snapshotOf({ static: Object.fromEntries(pair) }),
+      { config },
+    )
+    assert.deepEqual(problemsOf(run), {})
+    assert.equal(
+      run.read("semantics/base.json").inset.md.$value,
+      "{spacing.24}",
+    )
+  }
+  // A primitive whose value in code is an alias of another primitive.
+  const steps = {
+    "primitives/steps.json": {
+      step: { 16: alias("dimension", "font-size.16") },
+    },
+  }
+  const both = size =>
+    snapshotOf({
+      primitives: {
+        "scale/4x": value("FLOAT", { number: size }),
+        "step/16": value("FLOAT", {
+          alias: "scale/4x",
+          collection: "primitives",
+        }),
+      },
+    })
+  const options = {
+    files: steps,
+    config: withFigma({ figma: { names: { "scale/4x": "step.16" } } }),
+  }
+  nothing(await sync({}, both(16), options))
+})
+
+test("two gradient names for one id with two values are a conflict (#10)", async () => {
+  const back = [stop(0, 0, 0.2, 0.6), stop(1, 0, 0, 0)]
+  const run = await sync(
+    HERO,
+    paints(paint("image/hero"), paint("Image/Hero", { stops: back })),
+  )
+  assert.deepEqual(problemsOf(run), {
+    "image.hero":
+      "is also the id of image/hero in Figma, which has another value",
+  })
+  assert.deepEqual(run.read("semantics/more.json").image.hero, HERO.image.hero)
+  // The same stops under both names agree.
+  nothing(await sync(HERO, paints(paint("image/hero"), paint("Image/Hero"))))
+})
+
 test("a new FLOAT variable in font-weight is a font weight", async () => {
   // No token sits beside it, so its type comes from its group alone.
   const { read } = await sync(

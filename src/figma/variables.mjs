@@ -60,8 +60,9 @@ export function syncVariables(context) {
 
     const byName = new Map(collection.variables.map(v => [v.name, v]))
     const readMode = (mode, input, current = token) => {
+      const step = ref => byName.get(ref.alias)?.values[mode]
       const follow = (ref, depth = 0) => {
-        const next = byName.get(ref.alias)?.values[mode]
+        const next = step(ref)
         return next?.alias && depth < 10 ? follow(next, depth + 1) : next
       }
       return read(variable.values[mode] ?? {}, {
@@ -71,6 +72,7 @@ export function syncVariables(context) {
         token: current,
         input,
         follow,
+        step,
       })
     }
     /** The one alpha of every mode, since a token has one. */

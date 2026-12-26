@@ -1,0 +1,28 @@
+# Claude Instructions — token-forge
+
+An npm package that builds DTCG token files into CSS custom properties, on
+Terrazzo. It is an empty skeleton today; what it will do is
+[`README.md`](README.md).
+
+The fleet rules (spec, branch, commit, PR, and how a CI stub on [chrisgriffin/workflows](https://github.com/chrisgriffin/workflows) couples to check names and rulesets) are the fleet's shared `build.md` and `issue-filing.md`, laid as `.agents/` where the build loop runs; this file never restates them.
+
+## Verify gate
+
+`npm run verify`, then `npx --yes knip@6.46.1`; run both before opening a PR.
+
+## Integration branch
+
+`develop`. `main` is the release branch. The release workflows arrive with the
+first release, which also removes `private` from `package.json`.
+
+## Repo rules
+
+- **Nothing consumer-specific, anywhere:** not in defaults, tests or comments.
+  What one project needs goes in that project's config.
+- **Terrazzo does what it already does:** parsing, alias resolution, color
+  formatting and its own lint rules are never rewritten here.
+- **The package's DTCG extension keys are flat:** `token-forge.alpha`, never
+  an object nested under `token-forge`. Other tools read one key by name.
+- **CI needs no registry token:** every dependency is public, so a pull
+  request from a fork runs the same checks.
+- Node ESM (`.mjs`), Node 22. Tests are `node --test`, in `test/`.

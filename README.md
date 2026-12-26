@@ -2,7 +2,7 @@
 
 token-forge builds a design system's tokens into CSS custom properties. The tokens are JSON files in the [DTCG](https://www.designtokens.org/tr/2025.10/format/) format, and [Terrazzo](https://terrazzo.app) does the parsing.
 
-**Nothing is released yet.** The package is not on npm, and reading variables from a Figma file into the token files is still to come.
+**Nothing is released yet.** The package is not on npm.
 
 - **Themes:** light and dark values on one token. Each theme gets its own `[data-theme]` block, so a light area can sit inside a dark page.
 - **Breakpoints:** a token can hold a value per breakpoint, written as `@media` blocks from the smallest up.
@@ -11,6 +11,7 @@ token-forge builds a design system's tokens into CSS custom properties. The toke
 - **Units:** sizes are written in px in the source and in rem in the CSS.
 - **Checks:** a build fails on a color pair with too little contrast in any theme, on text under 12px, and on two files that define the same token.
 - **Manifest:** a list of every token's final value in each theme, for docs pages.
+- **Figma:** variables, text styles and gradients from a Figma file read into the token files.
 
 ## Set up a project
 
@@ -82,6 +83,7 @@ Only `prefix` is required.
 | `rem` | `["font-size", "spacing", "radius"]` | Sizes in px that are written in rem, at 16px to 1rem. A token that points at one is in rem too. |
 | `internal` | `["font-size"]` | Semantic tokens that never ship. Text styles carry the font sizes instead. |
 | `contrast` | `[]` | Color pairs that must pass WCAG AA in every theme: `{ foreground, background, largeText }`. Large text passes at 3:1, and the rest at 4.5:1. |
+| `figma` | `null` | The Figma files the tokens come from. See [Read a Figma file](#read-a-figma-file). |
 
 `fixedColors`, `rem` and `internal` take token ids. An id also names everything below it, and `*` stands for one segment: `color.*.brand`.
 
@@ -123,6 +125,88 @@ assert.deepEqual(await unusedComponentTokens({ stylesheets: "src" }), [])
 ```
 
 A token that follows a breakpoint has `breakpoints` in place of `themes`. A fluid size has `fluid`, with its `min` and `max`. A text style has `parts`, with its own properties by CSS name.
+
+## Read a Figma file
+
+`token-forge/figma` works out what a Figma file would change in the token files. It has two halves, because only a plugin can read a file's variables on every Figma plan. The plugin reads the open file into plain JSON, the snapshot. `syncFigma()` compares that with the tokens in Node. How the snapshot gets from one to the other is up to the project.
+
+In the plugin, `files` is the same object as `figma.files` in the config. Bundle it in, because a plugin has no file system to read a config from:
+
+```js
+import { buildSnapshot, pluginApi } from "token-forge/figma/plugin"
+
+const snapshot = await buildSnapshot(pluginApi(figma), files)
+```
+
+In the project:
+
+```js
+import { syncFigma, syncReport } from "token-forge/figma"
+
+const result = await syncFigma({
+  snapshot,
+  codeUpdatedAt, // when the token files last changed, from git for example
+  write: true, // without it, nothing is written
+})
+console.log(syncReport(result))
+```
+
+Every token is compared by what its value comes to, so one that already holds Figma's value keeps the way it is written. A plain value in Figma is written as the primitive that holds it, where the token was an alias before or has to be one. A token is never removed, and a Figma variable is never renamed. The files are written as plain JSON, so run your formatter after.
+
+The result has these lists:
+
+| List | What is in it |
+| --- | --- |
+| `changes` | What was written, or would be. |
+| `held` | Every change, when Figma is not known to be newer than the token files. `direction` says why. `force: true` takes them anyway. |
+| `conflicts` | What the tokens cannot take: an alias with no token behind it, a color no primitive holds, a variable that changed type. None of it is written. |
+| `codeOnly` | Tokens Figma has nothing for, in the groups it does have. |
+| `leftOut` | Collections the config does not name. |
+| `written` | The files that changed. |
+
+### The figma option
+
+```js
+figma: {
+  files: {
+    base: { collections: { primitives: { tier: "primitives" } } },
+    web: {
+      key: "the key in the file's address",
+      collections: {
+        theme: { group: "color", axis: "theme" },
+        scale: { axis: "breakpoint", fluid: ["font-size"], single: ["stack"] },
+        static: {},
+      },
+    },
+  },
+  names: { "scale/4x": "spacing.16" },
+}
+```
+
+A variable's id is its name with a dot for each slash, so `inset/md` is `inset.md`.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `files` | required | Each file by a name of your own, with its `key` and `collections`. The key is only needed when two files have a collection of the same name. |
+| `names` | `{}` | Token ids for the names that do not give one, or a function from a name to an id. `null` leaves one out. |
+| `unitless` | `["line-height", "opacity", "order", "z-index"]` | New number variables that are not sizes. |
+| `percent` | `["opacity"]` | Numbers Figma holds out of 100 and the tokens out of 1. |
+| `ignore` | `[]` | Tokens the sync leaves alone. |
+
+A collection takes these:
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `tier` | `"semantics"` | Or `"primitives"`. A file that only holds primitives gives no text styles or gradients. |
+| `group` | none | Goes in front of each id. With `"color"`, `bg/default` is `color.bg.default`. |
+| `axis` | none | `"theme"` or `"breakpoint"`: its modes are the config's themes or breakpoints, by name. |
+| `mode` | the first | The one mode to read, with no `axis`. |
+| `fluid` | `[]` | On a breakpoint axis, groups that become a fluid size, from the first and last breakpoint. |
+| `single` | `[]` | On a breakpoint axis, groups that only take the last breakpoint's value. |
+
+A text style is a `typography` token: `body/lg` is `typography.body.lg`, and `body/lg/bold` is `typography.body.lg-bold`. A gradient paint style is a `gradient` token, and one style per theme, like `hero/light` and `hero/dark`, is one token with a value per theme.
+
+`buildCensusEnvelopes()` gives the same file as the raw answers of Figma's own tools, for a drift checker that reads those.
 
 ## Work on it
 

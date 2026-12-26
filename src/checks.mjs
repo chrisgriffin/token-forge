@@ -11,7 +11,7 @@ import { aliasesIn, aliasOf, valuesOf } from "./source.mjs"
 const MIN_FONT_PX = 12
 
 // Semantic tokens of these types name a primitive, so a value has one home.
-const ALIASED_TYPES = {
+export const ALIASED_TYPES = {
   color: "color",
   fontFamily: "font family",
   cubicBezier: "easing curve",

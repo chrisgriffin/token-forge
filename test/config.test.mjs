@@ -18,6 +18,7 @@ test("a prefix alone is a config, and every other option has a default", () => {
     rem: ["font-size", "spacing", "radius"],
     internal: ["font-size"],
     contrast: [],
+    figma: null,
   })
 })
 
@@ -28,6 +29,19 @@ test("a checked config can be checked again", () => {
     breakpoints: { order: ["sm", "lg"] },
     fluid: { viewport: [400, "{size.1400}"] },
     contrast: [{ foreground: "a", background: "b", largeText: true }],
+    figma: {
+      files: {
+        web: {
+          key: "abc",
+          collections: {
+            theme: { group: "color", axis: "theme" },
+            scale: { axis: "breakpoint", single: ["stack"] },
+            static: {},
+          },
+        },
+      },
+      names: { "scale/4x": "spacing.16", old: null },
+    },
   })
   assert.equal(config.themes.default, "dim")
   assert.equal(config.breakpoints.from, "breakpoint")
@@ -124,3 +138,88 @@ test("a pattern names a token and everything below it", () => {
     assert.equal(matcher([pattern])(id), expected, `${pattern} on ${id}`)
   assert.equal(matcher([])("a"), false)
 })
+
+test("figma has a default for everything but its files", () => {
+  const files = { web: { collections: { static: {} } } }
+  assert.deepEqual(defineConfig({ prefix: "ds", figma: { files } }).figma, {
+    files: {
+      web: {
+        key: undefined,
+        collections: {
+          static: {
+            tier: "semantics",
+            group: undefined,
+            axis: undefined,
+            mode: undefined,
+            fluid: [],
+            single: [],
+          },
+        },
+      },
+    },
+    names: {},
+    unitless: ["line-height", "opacity", "order", "z-index"],
+    percent: ["opacity"],
+    ignore: [],
+  })
+})
+
+const collection = value => ({
+  figma: { files: { web: { collections: { scale: value } } } },
+})
+const file = value => ({ figma: { files: { web: value } } })
+const listed = more => ({
+  figma: { files: { web: { collections: { scale: {} } } }, ...more },
+})
+for (const [what, options, message] of [
+  ["figma as a list", { figma: [] }, /"figma" must be an object/],
+  ["figma with no files", { figma: {} }, /"figma\.files" must name at least/],
+  ["an unknown figma option", listed({ rename: {} }), /no option "rename"/],
+  [
+    "a file that is a key",
+    file("abc"),
+    /"figma\.files\.web" must be an object/,
+  ],
+  ["a file with no collections", file({ key: "a" }), /must name its "coll/],
+  ["an empty file key", file({ key: "" }), /"key" that is not a file key/],
+  ["a collection as text", collection("theme"), /scale" must be an object/],
+  ["an unknown collection option", collection({ modes: 1 }), /option "modes"/],
+  ["an unknown tier", collection({ tier: "base" }), /has the tier "base"/],
+  ["an empty group", collection({ group: "" }), /"group" that is not a name/],
+  ["an unknown axis", collection({ axis: "size" }), /has the axis "size"/],
+  [
+    "primitives with an axis",
+    collection({ tier: "primitives", axis: "theme" }),
+    /it takes no "axis"/,
+  ],
+  [
+    "an axis and a mode",
+    collection({ axis: "theme", mode: "light" }),
+    /has an "axis", which reads every mode, and a "mode"/,
+  ],
+  [
+    "a breakpoint axis with no breakpoints",
+    collection({ axis: "breakpoint" }),
+    /follows the breakpoints, and the config has none/,
+  ],
+  [
+    "a theme axis with one theme",
+    { themes: { names: ["light"] }, ...collection({ axis: "theme" }) },
+    /follows the themes, and the config has one/,
+  ],
+  [
+    "fluid groups off a breakpoint axis",
+    collection({ fluid: ["font-size"] }),
+    /"fluid", which needs "axis": "breakpoint"/,
+  ],
+  ["names as a list", listed({ names: [] }), /"figma\.names" must be an/],
+  [
+    "a name with no id",
+    listed({ names: { a: 1 } }),
+    /"figma\.names" gives a the id 1/,
+  ],
+  ["ignore as text", listed({ ignore: "a" }), /"figma\.ignore" must be a list/],
+])
+  test(`${what} is refused`, () => {
+    assert.throws(() => defineConfig({ prefix: "ds", ...options }), message)
+  })

@@ -5,6 +5,8 @@ import {
   unusedComponentTokens,
   type Config,
 } from "token-forge"
+import { syncFigma, syncReport, type Snapshot } from "token-forge/figma"
+import { buildSnapshot, pluginApi } from "token-forge/figma/plugin"
 
 const config: Config = {
   prefix: "ds",
@@ -17,6 +19,10 @@ const config: Config = {
   contrast: [
     { foreground: "color.fg", background: "color.bg", largeText: true },
   ],
+  figma: {
+    files: { web: { collections: { theme: { axis: "theme" } } } },
+    names: { "scale/4x": "spacing.16", old: null },
+  },
 }
 export default defineConfig(config)
 
@@ -29,6 +35,14 @@ export const dark: (string | undefined)[] = (await buildManifest()).map(
   token => token.themes?.dark,
 )
 
+const files = { web: { collections: { static: {} } } }
+export const read = (figma: object): Promise<Snapshot> =>
+  buildSnapshot(pluginApi(figma), files)
+export const report = async (snapshot: Snapshot): Promise<string> =>
+  syncReport(await syncFigma({ snapshot, codeUpdatedAt: "2026-01-01" }))
+
+// @ts-expect-error a sync needs a snapshot
+syncFigma({ config })
 // @ts-expect-error a config needs a prefix
 defineConfig({})
 // @ts-expect-error the option is "contrast"

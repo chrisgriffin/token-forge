@@ -33,6 +33,14 @@
     ".": {
       "types": "./src/index.d.mts",
       "default": "./src/index.mjs"
+    },
+    "./figma": {
+      "types": "./src/figma/index.d.mts",
+      "default": "./src/figma/index.mjs"
+    },
+    "./figma/plugin": {
+      "types": "./src/figma/plugin.d.mts",
+      "default": "./src/figma/plugin.mjs"
     }
   },
   "bin": {

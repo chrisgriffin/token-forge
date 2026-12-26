@@ -5,14 +5,22 @@ import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
 
-import { DEFAULTS } from "../src/config.mjs"
+import { DEFAULTS, defineConfig } from "../src/config.mjs"
+import * as figma from "../src/figma/index.mjs"
+import * as plugin from "../src/figma/plugin.mjs"
 import * as entry from "../src/index.mjs"
 import { alias, themed, withSemantics } from "./helpers/project.mjs"
 
-const TYPES = fileURLToPath(new URL("../src/index.d.mts", import.meta.url))
+const typesOf = file =>
+  fileURLToPath(new URL(`../src/${file}.d.mts`, import.meta.url))
+const TYPES = {
+  [typesOf("index")]: entry,
+  [typesOf("figma/index")]: figma,
+  [typesOf("figma/plugin")]: plugin,
+}
 const USAGE = fileURLToPath(new URL("types/usage.mts", import.meta.url))
 
-const program = ts.createProgram([USAGE, TYPES], {
+const program = ts.createProgram([USAGE, ...Object.keys(TYPES)], {
   noEmit: true,
   strict: true,
   target: ts.ScriptTarget.ES2023,
@@ -21,15 +29,23 @@ const program = ts.createProgram([USAGE, TYPES], {
   types: [],
 })
 const checker = program.getTypeChecker()
-const exported = checker.getExportsOfModule(
-  checker.getSymbolAtLocation(program.getSourceFile(TYPES)),
-)
+const exportsOf = file =>
+  checker.getExportsOfModule(
+    checker.getSymbolAtLocation(program.getSourceFile(file)),
+  )
 const keysOf = name =>
   checker
-    .getDeclaredTypeOfSymbol(exported.find(symbol => symbol.name === name))
+    .getDeclaredTypeOfSymbol(
+      exportsOf(typesOf("index")).find(symbol => symbol.name === name),
+    )
     .getProperties()
     .map(property => property.name)
     .sort()
+const isFunction = symbol =>
+  (symbol.flags & ts.SymbolFlags.Alias
+    ? checker.getAliasedSymbol(symbol)
+    : symbol
+  ).flags & ts.SymbolFlags.Function
 
 test("a consumer's file compiles, and its marked mistakes do not", () => {
   const errors = ts
@@ -41,11 +57,27 @@ test("a consumer's file compiles, and its marked mistakes do not", () => {
 })
 
 test("the types name every function, and every option of the config", () => {
-  const functions = exported.filter(s => s.flags & ts.SymbolFlags.Function)
-  assert.deepEqual(functions.map(s => s.name).sort(), Object.keys(entry).sort())
+  for (const [file, module] of Object.entries(TYPES))
+    assert.deepEqual(
+      exportsOf(file)
+        .filter(isFunction)
+        .map(({ name }) => name)
+        .sort(),
+      Object.keys(module).sort(),
+      file,
+    )
   assert.deepEqual(
     keysOf("Config"),
     ["prefix", ...Object.keys(DEFAULTS)].sort(),
+  )
+  const { figma: checked } = defineConfig({
+    prefix: "ds",
+    figma: { files: { web: { collections: { static: {} } } } },
+  })
+  assert.deepEqual(keysOf("FigmaConfig"), Object.keys(checked).sort())
+  assert.deepEqual(
+    keysOf("FigmaCollection"),
+    Object.keys(checked.files.web.collections.static).sort(),
   )
 })
 

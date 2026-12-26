@@ -188,5 +188,12 @@ export function show(value) {
     return `#${hex}`
   }
   if (value?.unit) return `${value.value}${value.unit}`
-  return typeof value === "string" ? value : JSON.stringify(value)
+  if (typeof value === "string") return value
+  if (Array.isArray(value) && typeof value[0] === "object")
+    return value.map(show).join("; ")
+  if (typeof value === "object" && !Array.isArray(value))
+    return Object.entries(value)
+      .map(([key, part]) => `${key} ${show(part)}`)
+      .join(", ")
+  return JSON.stringify(value)
 }

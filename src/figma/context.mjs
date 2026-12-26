@@ -56,7 +56,8 @@ function describe({ $value, $extensions = {} }) {
 export const zip = (names, values) =>
   Object.fromEntries(names.map((name, i) => [name, values[i]]))
 
-export function createContext({ tokens, config }, snapshot) {
+/** `current` is what the tokens come to, `tokens` unless some are proposed. */
+export function createContext({ tokens, config }, snapshot, current = tokens) {
   const { figma, themes } = config
   const settings = figma.files[snapshot.file]
   const order = config.breakpoints?.order ?? []
@@ -66,7 +67,7 @@ export function createContext({ tokens, config }, snapshot) {
   const isUnitless = matcher(figma.unitless)
   const isPercent = matcher(figma.percent)
 
-  const known = new Map(tokens) // With every token proposed so far.
+  const known = new Map(current) // With every token proposed so far.
   const proposals = new Map()
   const conflicts = []
   const seen = new Set() // Ids Figma has, whatever became of them.

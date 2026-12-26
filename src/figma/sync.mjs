@@ -7,7 +7,7 @@ import path from "node:path"
 import { openProject } from "../project.mjs"
 import { ALPHA, FLUID } from "../resolve.mjs"
 import { aliasesIn, SOURCE_DIR, writeTokens } from "../source.mjs"
-import { createContext, groupOf, withExtension } from "./context.mjs"
+import { createContext, groupOf, same, withExtension } from "./context.mjs"
 import { syncGradients } from "./gradients.mjs"
 import { syncTextStyles } from "./text-styles.mjs"
 import { syncVariables } from "./variables.mjs"
@@ -53,15 +53,34 @@ function dropBroken({ tokens, proposals, conflicts }) {
   }
 }
 
-/** Everything a snapshot would change, whichever side is newer. */
-function compare(project, snapshot) {
-  const context = createContext(project, snapshot)
+function comparePass(project, snapshot, current) {
+  const context = createContext(project, snapshot, current)
   // In this order: a text style and a gradient can use a new variable.
   syncVariables(context)
   syncTextStyles(context)
   syncGradients(context)
   dropBroken(context)
-  const { tokens, proposals, conflicts, covered, seen, isIgnored } = context
+  return context
+}
+
+const MAX_PASSES = 10
+
+// Everything a snapshot would change, whichever side is newer. A token is
+// compared by what its aliases come to, and those can change in the same
+// snapshot, so it is compared again with the changes in until they settle.
+function compare(project, snapshot) {
+  const { tokens } = project
+  let context = comparePass(project, snapshot)
+  for (let pass = 1; pass < MAX_PASSES; pass++) {
+    const before = context.proposals
+    const changed = [...before].map(([id, { next, file }]) => [
+      id,
+      { ...next, file },
+    ])
+    context = comparePass(project, snapshot, new Map([...tokens, ...changed]))
+    if (same(before, context.proposals)) break
+  }
+  const { proposals, conflicts, covered, seen, isIgnored } = context
   const codeOnly = [...tokens.values()]
     .filter(
       ({ id, tier }) =>

@@ -152,6 +152,14 @@ test("a value shows as a person writes it", () => {
     [size(1, "rem"), "1rem"],
     ["{color.white}", "{color.white}"],
     [[0, 0, 1, 1], "[0,0,1,1]"],
+    [{ fontSize: size(16), lineHeight: 1.5 }, "fontSize 16px, lineHeight 1.5"],
+    [
+      [
+        { color: "{color.white}", position: 0 },
+        { color: srgb(1, 0, 0), position: 1 },
+      ],
+      "color {color.white}, position 0; color #ff0000, position 1",
+    ],
     [undefined, "none"],
   ])
     assert.equal(show(value), text)

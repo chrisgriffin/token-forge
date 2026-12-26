@@ -84,14 +84,21 @@ const each = (sm, md = sm, lg = md) => ({
 
 async function sync(tokens, snapshot, { files, ...options } = {}) {
   const cwd = withSemantics({ ...BREAKPOINTS, ...tokens }, files)
-  const result = await syncFigma({
+  const all = {
     cwd,
     config,
     snapshot,
     codeUpdatedAt: OLDER,
     write: true,
     ...options,
-  })
+  }
+  const result = await syncFigma(all)
+  // What was written is what Figma holds, so a second run has nothing to do.
+  if (result.written.length) {
+    const again = await syncFigma(all)
+    assert.deepEqual([again.changes, again.written], [[], []])
+    assert.deepEqual(again.conflicts, result.conflicts)
+  }
   const read = file =>
     JSON.parse(readFileSync(path.join(cwd, "tokens/json", file), "utf8"))
   return { cwd, result, more: read("semantics/more.json"), read }
@@ -436,6 +443,25 @@ test("an alias of a fluid size is left when Figma holds the same two ends", asyn
     more["font-size"].title,
     fluid("font-size.12", "font-size.32"),
   )
+})
+
+test("a size and the size it is an alias of can change together", async () => {
+  const { result } = await sync(
+    {
+      "font-size": {
+        lg: fluid("font-size.16", "font-size.32"),
+        title: alias("dimension", "font-size.lg"),
+      },
+    },
+    // Read before the one it follows, and not changed itself.
+    snapshotOf({
+      scale: {
+        "font-size/title": each(16, 24, 32),
+        "font-size/lg": each(12, 24, 32),
+      },
+    }),
+  )
+  assert.deepEqual(ids(result.changes), ["font-size.title", "font-size.lg"])
 })
 
 test("a single group takes the last breakpoint's value", async () => {

@@ -12,8 +12,10 @@ The fleet rules (spec, branch, commit, PR, and how a CI stub on [chrisgriffin/wo
 
 ## Integration branch
 
-`develop`. `main` is the release branch. The release workflows arrive with the
-first release, which also removes `private` from `package.json`.
+`develop`. `main` is the release branch: merging the rolling `release/next` pull
+request cuts the release, so never hand-bump `version`. The package stays
+`private` until its first release. How, and what that one needs:
+[`docs/releasing.md`](docs/releasing.md).
 
 ## Repo rules
 

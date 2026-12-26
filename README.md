@@ -26,7 +26,7 @@ npm run verify
 npx --yes knip@6.46.1
 ```
 
-`develop` takes pull requests, and `main` holds releases.
+`develop` takes pull requests, and `main` holds releases. How a release happens is in [docs/releasing.md](docs/releasing.md).
 
 ## License
 

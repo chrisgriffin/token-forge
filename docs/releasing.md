@@ -34,26 +34,11 @@ Merging `release/next` before then creates a tag and a GitHub Release with no pa
 ## Secrets
 
 - `RELEASE_PR_TOKEN` pushes `release/next` and opens its pull request, and puts `main` back into `develop` after a release. GitHub starts no checks on a pull request opened with the built-in `GITHUB_TOKEN`.
-- `NPM_TOKEN` publishes the package when npm does not accept the run's own sign-in, below. It is what publishes the first version, so it has to be allowed to create a new package.
+- `NPM_TOKEN` publishes the package when npm does not accept the run's own sign-in, below. That is the case for the first version, so the token has to be allowed to create a new package. It expires: when a publish fails because the token was refused, replace the secret and retry the publish as below.
 
 ## Signing in to npm
 
-The publish signs in as the workflow run itself, through npm's [trusted publishing](https://docs.npmjs.com/trusted-publishers), and no secret is stored. npm only takes that setting on a package that already exists, so the first version goes out another way:
-
-- **While npm accepts stored tokens:** merge `release/next`. The job publishes with `NPM_TOKEN` and leaves a warning that trusted publishing was refused, which is expected this once.
-- **After that:** npm [plans to stop accepting them](https://docs.npmjs.com/about-access-tokens#direct-publishing-is-being-deprecated) for a publish in January 2027. Sign in to npm on your own machine with two-factor authentication and run `npm publish` from the release commit. The job skips a version npm already has.
-
-Then open the package's settings on npmjs.com and, under Trusted publishing, add a GitHub Actions publisher:
-
-| Field                | Value                       |
-| -------------------- | --------------------------- |
-| Organization or user | `chrisgriffin`              |
-| Repository           | `token-forge`               |
-| Workflow filename    | `create-github-release.yml` |
-| Environment name     | leave empty                 |
-| Allowed actions      | turn on `npm publish`       |
-
-A new setting expires unless a release uses it within 2 days, so add it just before merging the second release. A release whose run carries no "Trusted publishing" warning used it, and the `NPM_TOKEN` secret can go.
+The publish signs in as the workflow run itself, through npm's trusted publishing, and falls back to `NPM_TOKEN`. npm only takes that setting on a package that already exists, so it starts with the second release. The shared workflow's [README](https://github.com/chrisgriffin/workflows#_reusable-create-github-releaseyml--the-github-release) says how to publish the first version, how to turn trusted publishing on, how to tell that a release used it, and when the secret can go. The values to enter for this package on npmjs.com: owner `chrisgriffin`, repository `token-forge`, workflow filename `create-github-release.yml`, no environment, and `npm publish` allowed.
 
 ## Retry a failed publish
 

@@ -1,5 +1,5 @@
 // A snapshot's gradient paint styles, one gradient token each.
-import { GRADIENT } from "../resolve.mjs"
+import { ALPHA, GRADIENT } from "../resolve.mjs"
 import { aliasOf, typeIn, valueAt } from "../source.mjs"
 import { conflict, allSame, same, withExtension, zip } from "./context.mjs"
 import { literalOf, sameValue, show } from "./values.mjs"
@@ -11,6 +11,7 @@ export function syncGradients(context) {
     themes,
     order,
     base,
+    known,
     variableId,
     aliasTo,
     alphaAt,
@@ -34,43 +35,81 @@ export function syncGradients(context) {
     return byName
   }
 
-  // Figma draws a token's alpha into the color, or leaves it out.
-  function sameStop(now, alpha, rgba) {
-    if (!Array.isArray(now?.components)) return false
-    const solid = sameValue(
-      "color",
-      { ...now, alpha: 1 },
-      literalOf({ rgba: rgba.slice(0, 3) }, "color"),
-    )
-    const whole = now.alpha ?? 1
+  const near = (a, b) => Math.abs(a - b) <= 0.005
+
+  /** The alpha of a gradient, times that of each gradient it is an alias of. */
+  function fadeAt(token, input) {
+    let fade = 1
+    const seen = []
+    for (let at = token; at && !seen.includes(at);) {
+      seen.push(at)
+      fade *= alphaAt(at, input)
+      at = known.get(aliasOf(valueAt(at, input, order)))
+    }
+    return fade
+  }
+
+  /** Whether a code color, `fade` see-through, is what Figma draws. */
+  function sameStop(color, fade, [r, g, b, a], input) {
+    const now = literalAt(color, input)
     return (
-      solid &&
-      [1, whole, whole * alpha].some(a => Math.abs(a - rgba[3]) <= 0.005)
+      Array.isArray(now?.components) &&
+      near((now.alpha ?? 1) * fade, a) &&
+      sameValue(
+        "color",
+        { ...now, alpha: 1 },
+        literalOf({ rgba: [r, g, b] }, "color"),
+      )
     )
   }
 
-  function stopsOf(style, token, input) {
+  /** A style's stops and alpha: code's own when they draw the same. */
+  function readStyle({ stops, opacity = 1 }, token, input) {
     const now = token && valueAt(token, input, order)
-    const stopsNow = literalAt(now, input)
-    const alpha = token ? alphaAt(token, input) : 1
-    const stops = style.stops.map(({ position, rgba, ...ref }, i) => {
-      const old = Array.isArray(stopsNow) ? stopsNow[i] : undefined
-      const place =
-        old && Math.abs(old.position - position) <= 0.001
-          ? old.position
-          : position
-      if (ref.alias) return { color: aliasTo(ref), position: place }
-      if (old && sameStop(literalAt(old.color, input), alpha, rgba))
-        return { color: old.color, position: place }
+    const before = literalAt(now, input)
+    const alphaNow = token?.$extensions?.[ALPHA]
+    const fade = token ? fadeAt(token, input) : 1
+    const oldAt = ({ position }, i) => {
+      const old = Array.isArray(before) ? before[i] : undefined
+      return old && Math.abs(old.position - position) <= 0.001 ? old : undefined
+    }
+    const drawn = ([r, g, b, a]) => [r, g, b, a * opacity]
+    const isDrawn = (stop, i) => {
+      const old = oldAt(stop, i)
+      if (!old) return false
+      return stop.alias
+        ? old.color === aliasTo(stop) && near(fade, opacity)
+        : sameStop(old.color, fade, drawn(stop.rgba), input)
+    }
+    if (before?.length === stops.length && stops.every(isDrawn))
+      return { value: now, alpha: alphaNow }
+
+    // Figma can hold a token's alpha on the paint, or in every stop.
+    const own = token ? alphaAt(token, input) : 1
+    const inStops =
+      own < 1 &&
+      stops.every(s => near(s.alias ? opacity : drawn(s.rgba)[3], own))
+    const alpha =
+      inStops || near(own, opacity)
+        ? alphaNow
+        : opacity < 1
+          ? opacity
+          : undefined
+    const value = stops.map((stop, i) => {
+      const position = oldAt(stop, i)?.position ?? stop.position
+      if (stop.alias) return { color: aliasTo(stop), position }
+      const rgba = inStops ? [...stop.rgba.slice(0, 3), 1] : stop.rgba
+      const old = Array.isArray(before) ? before[i]?.color : undefined
+      if (sameStop(old, 1, rgba, input)) return { color: old, position }
       const color = literalOf({ rgba }, "color")
       const held = primitiveHolding("color", color, "color", true)
-      if (!held && aliasOf(old?.color) !== undefined)
+      if (!held && aliasOf(old) !== undefined)
         conflict(
-          `has ${show(color)} at stop ${i + 1}, where code has ${old.color}, and no primitive is that value`,
+          `has ${show(color)} at stop ${i + 1}, where code has ${old}, and no primitive is that value`,
         )
-      return { color: held ? `{${held}}` : color, position: place }
+      return { color: held ? `{${held}}` : color, position }
     })
-    return aliasOf(now) !== undefined && same(stops, stopsNow) ? now : stops
+    return { value, alpha }
   }
 
   function syncGradient(id, { styles }) {
@@ -101,29 +140,33 @@ export function syncGradients(context) {
         : { kind, ...(angle !== undefined && { angle: Math.round(angle) }) }
     const extensions = withExtension(old, GRADIENT, drawn)
 
-    if (styles.has(null))
-      return propose(
+    const finish = (value, alpha, mode) =>
+      propose(
         id,
         "semantic",
         "gradient",
-        stopsOf(styles.get(null), token, base),
-        withExtension(extensions, "mode"),
+        value,
+        withExtension(withExtension(extensions, ALPHA, alpha), "mode", mode),
       )
-    const values = themes.names.map(theme => {
+
+    if (styles.has(null)) {
+      const { value, alpha } = readStyle(styles.get(null), token, base)
+      return finish(value, alpha)
+    }
+    const read = themes.names.map(theme => {
       const input = { ...base, theme }
-      if (styles.has(theme)) return stopsOf(styles.get(theme), token, input)
+      if (styles.has(theme)) return readStyle(styles.get(theme), token, input)
       return token
-        ? valueAt(token, input, order)
+        ? { value: valueAt(token, input, order), alpha: old[ALPHA] }
         : conflict(`has no style for the theme "${theme}"`)
     })
-    propose(
-      id,
-      "semantic",
-      "gradient",
+    if (!allSame(read.map(({ alpha }) => alpha ?? null)))
+      conflict("has a different opacity in each theme; a token has one")
+    const values = read.map(({ value }) => value)
+    finish(
       values[themes.names.indexOf(themes.default)],
-      allSame(values) && !old.mode
-        ? extensions
-        : withExtension(extensions, "mode", zip(themes.names, values)),
+      read[0].alpha,
+      allSame(values) && !old.mode ? undefined : zip(themes.names, values),
     )
   }
 

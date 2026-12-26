@@ -14,12 +14,22 @@ export function syncTextStyles(context) {
     known,
     covered,
     namedId,
+    themes,
+    order,
+    variableId,
     aliasTo,
     literalAt,
     primitiveHolding,
     propose,
     attempt,
   } = context
+
+  const inputs = themes.names.flatMap(theme =>
+    (order.length ? order : [undefined]).map(breakpoint => ({
+      theme,
+      breakpoint,
+    })),
+  )
 
   function styleId(name) {
     const named = namedId(name)
@@ -28,6 +38,17 @@ export function syncTextStyles(context) {
     return [TYPOGRAPHY, group, ...(rest.length ? [rest.join("-")] : [])].join(
       ".",
     )
+  }
+
+  /** Whether a value is an alias of `alias`, with nothing added on the way. */
+  function isAliasOf(value, alias) {
+    for (let hops = 0; hops < 10 && aliasOf(value) !== undefined; hops++) {
+      if (value === alias) return true
+      const { $value, $extensions = {} } = known.get(aliasOf(value)) ?? {}
+      if ("mode" in $extensions || FLUID in $extensions) return false
+      value = $value
+    }
+    return false
   }
 
   // A style names a family; the token for it is the one it has, the one named
@@ -57,22 +78,38 @@ export function syncTextStyles(context) {
     if (token && aliasOf(token.$value) !== undefined)
       conflict("is an alias in code and a text style of its own in Figma")
     const now = token?.$value ?? {}
-    const bound = (property, ...types) => {
+    // The variable a property binds, as code has it. One the config leaves
+    // out is no token, so what the style draws is read in its place.
+    const bound = (property, part, ...types) => {
       const ref = style.bound?.[property]
-      if (!ref?.alias) return undefined
+      if (!ref?.alias || variableId(ref.alias, ref.collection) === null)
+        return undefined
       const alias = aliasTo(ref)
       const $type = typeIn(known, aliasOf(alias))
-      return !$type || types.includes($type) ? alias : undefined
+      if ($type && !types.includes($type)) return undefined
+      return isAliasOf(now[part], alias) ? now[part] : alias
     }
     const sizeNow = literalAt(now.fontSize, base)
     const size = { value: style.fontSizePx, unit: "px" }
 
     const fontFamily =
-      bound("fontFamily", "fontFamily") ??
+      bound("fontFamily", "fontFamily", "fontFamily") ??
       familyFor(id, style.fontFamily, now.fontFamily)
 
     const weight = weightOf(style.fontStyle)
     const weightNow = literalAt(now.fontWeight, base)
+    // Figma draws one weight and can be bound to another, in a font that has
+    // no such style. Which of the two is meant is not the sync's to say.
+    const boundWeight = property => {
+      const alias = bound(property, "fontWeight", "fontWeight", "number")
+      if (alias === undefined || weight === undefined) return alias
+      const held = inputs.map(input => literalAt(alias, input))
+      if (typeof held[0] === "number" && !held.includes(weight))
+        conflict(
+          `is drawn in ${style.fontStyle}, and its weight variable is ${alias}, ${held[0]}`,
+        )
+      return alias
+    }
     const readWeight = () => {
       if (weight === undefined)
         conflict(`has the font style "${style.fontStyle}", which has no weight`)
@@ -132,13 +169,13 @@ export function syncTextStyles(context) {
       {
         ...now,
         fontFamily,
-        fontSize: bound("fontSize", "dimension") ?? readSize(),
+        fontSize: bound("fontSize", "fontSize", "dimension") ?? readSize(),
         fontWeight:
-          bound("fontWeight", "fontWeight", "number") ??
-          bound("fontStyle", "fontWeight", "number") ??
-          readWeight(),
-        letterSpacing: bound("letterSpacing", "dimension") ?? readSpacing(),
-        lineHeight: bound("lineHeight", "number") ?? readLineHeight(),
+          boundWeight("fontWeight") ?? boundWeight("fontStyle") ?? readWeight(),
+        letterSpacing:
+          bound("letterSpacing", "letterSpacing", "dimension") ?? readSpacing(),
+        lineHeight:
+          bound("lineHeight", "lineHeight", "number") ?? readLineHeight(),
       },
       token?.$extensions ?? {},
     )

@@ -13,6 +13,11 @@
 
 const round = n => Math.round(n * 10000) / 10000
 const isAlias = value => value?.type === "VARIABLE_ALIAS"
+// A color with an opacity of its own. Either half can be an alias.
+const isPair = value =>
+  value !== null && typeof value === "object" && "color" in value
+const halvesOf = value =>
+  isPair(value) ? [value.color, value.opacity] : [value]
 
 /** The Plugin API calls the two readers make, from a plugin's `figma`. */
 export function pluginApi(figma) {
@@ -51,7 +56,7 @@ async function toRef(value, type, api) {
   if (type === "TIMING" && typeof value === "number")
     return { durationMs: round(value * 1000) }
   if (value !== null && typeof value === "object") {
-    if ("color" in value)
+    if (isPair(value))
       return {
         ...(await toRef(value.color, type, api)),
         opacity: await toRef(value.opacity, "FLOAT", api),
@@ -120,11 +125,14 @@ async function gradientStyleOf(style, api) {
   const paint = style.paints?.find(({ type }) => type in GRADIENTS)
   if (!paint) return undefined
   const kind = GRADIENTS[paint.type]
+  // 0 to 1, where a variable's is out of 100, and never on the stops.
+  const opacity = round(paint.opacity ?? 1)
   return {
     name: style.name,
     kind,
     ...(["linear", "conic"].includes(kind) &&
       paint.gradientTransform && { angle: angleOf(paint.gradientTransform) }),
+    ...(opacity < 1 && { opacity }),
     stops: await Promise.all(
       paint.gradientStops.map(async ({ position, color, boundVariables }) => ({
         position: round(position),
@@ -211,6 +219,14 @@ export async function buildSnapshot(api, files) {
 // another collection is read in that collection's default mode, unless it has
 // the same mode.
 async function resolveValue(value, modeId, api, seen = []) {
+  if (isPair(value)) {
+    const [color, opacity] = await Promise.all(
+      halvesOf(value).map(half => resolveValue(half, modeId, api, seen)),
+    )
+    return color && typeof opacity === "number"
+      ? { ...color, a: (color.a ?? 1) * (opacity / 100) }
+      : undefined
+  }
   if (!isAlias(value))
     return value !== null && typeof value === "object" && "type" in value
       ? undefined
@@ -264,7 +280,7 @@ export async function buildCensusEnvelopes(api, snapshot, files) {
     for (const { modeId, name: mode } of collections.get(variableCollectionId)
       .modes) {
       const raw = valuesByMode[modeId]
-      if (isAlias(raw)) queue.push(raw.id)
+      for (const half of halvesOf(raw)) if (isAlias(half)) queue.push(half.id)
       const value = await resolveValue(raw, modeId, api)
       if (value !== undefined) resolvedValuesByMode[mode] = { value }
     }

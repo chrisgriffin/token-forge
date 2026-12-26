@@ -205,7 +205,7 @@ A collection takes these:
 | `fluid` | `[]` | On a breakpoint axis, groups that become a fluid size, from the first and last breakpoint. |
 | `single` | `[]` | On a breakpoint axis, groups that only take the last breakpoint's value. |
 
-A text style is a `typography` token: `body/lg` is `typography.body.lg`, and `body/lg/bold` is `typography.body.lg-bold`. A gradient paint style is a `gradient` token, and one style per theme, like `hero/light` and `hero/dark`, is one token with a value per theme.
+A text style is a `typography` token: `body/lg` is `typography.body.lg`, and `body/lg/bold` is `typography.body.lg-bold`. A gradient paint style is a `gradient` token, and one style per theme, like `hero/light` and `hero/dark`, is one token with a value per theme. The opacity Figma gives the whole gradient is its `token-forge.alpha`.
 
 `buildCensusEnvelopes()` gives the same file as the raw answers of Figma's own tools, for a drift checker that reads those.
 

@@ -247,17 +247,35 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
     known.set(id, { ...next, file })
   }
 
+  // Two names can be one token, a step and the size named after it. The second
+  // is read as if it were alone, and has to come to what the first did.
+  function readAgain(id, first, fn) {
+    const proposal = proposals.get(id)
+    const token = known.get(id)
+    proposals.delete(id)
+    try {
+      fn(id)
+      if (!same(proposals.get(id)?.next, proposal?.next))
+        conflict(`is also the id of ${first} in Figma, which has another value`)
+    } finally {
+      proposals.delete(id)
+      if (proposal) proposals.set(id, proposal)
+      if (token) known.set(id, token)
+      else known.delete(id)
+    }
+  }
+
   /** Runs `fn` for one Figma name, and records the conflict that ends it. */
   function attempt(name, idFor, fn) {
     let id
     try {
       id = idFor()
       if (id === null || (id && isIgnored(id))) return
-      const other = nameOf.get(id) ?? name
-      nameOf.set(id, other)
-      if (other !== name) conflict(`is also the id of ${other} in Figma`)
       seen.add(id)
-      fn(id)
+      const first = nameOf.get(id) ?? name
+      nameOf.set(id, first)
+      if (first === name) fn(id)
+      else readAgain(id, first, fn)
     } catch (error) {
       if (!(error instanceof Conflict)) throw error
       const token = tokens.get(id)

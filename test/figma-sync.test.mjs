@@ -98,7 +98,7 @@ async function sync(tokens, snapshot, { files, ...options } = {}) {
   if (result.written.length) {
     const again = await syncFigma(all)
     assert.deepEqual([again.changes, again.written], [[], []])
-    assert.deepEqual(again.conflicts, result.conflicts)
+    assert.deepEqual(problemsOf({ result: again }), problemsOf({ result }))
   }
   const read = file =>
     JSON.parse(readFileSync(path.join(cwd, "tokens/json", file), "utf8"))
@@ -771,20 +771,51 @@ test("a Figma name becomes a kebab-case id, as the build wants", async () => {
   assert.deepEqual(result.conflicts, [])
   // A gradient's name too.
   nothing(await sync(HERO, paints(paint("Image/Hero"))))
-  // Two names that come to one id are reported, not written over each other.
-  const twice = await sync(
-    {},
+})
+
+test("two names for one id are fine while they agree (#10)", async () => {
+  const step = { alias: "scale/4x", collection: "primitives" }
+  const both = (size, second = step) =>
+    snapshotOf({
+      primitives: {
+        "scale/4x": value("FLOAT", { number: size }),
+        "font-size/16": value("FLOAT", second),
+      },
+    })
+  const options = {
+    config: withFigma({ figma: { names: { "scale/4x": "font-size.16" } } }),
+  }
+  nothing(await sync({}, both(16), options))
+  const { result, read } = await sync({}, both(18), options)
+  assert.deepEqual(
+    [ids(result.changes), result.conflicts],
+    [["font-size.16"], []],
+  )
+  assert.deepEqual(read("primitives/base.json")["font-size"][16], px(18))
+})
+
+test("two names for one id with two values are a conflict (#10)", async () => {
+  const pair = (first, second) =>
     snapshotOf({
       static: {
-        "inset/md": one("FLOAT", { number: 24 }),
-        "inset/MD": one("FLOAT", { number: 32 }),
+        "inset/md": one("FLOAT", first),
+        "inset/MD": one("FLOAT", second),
       },
-    }),
-    { write: false },
-  )
-  assert.deepEqual(problemsOf(twice), {
-    "inset.md": "is also the id of inset/md in Figma",
-  })
+    })
+  const problem = "is also the id of inset/md in Figma, which has another value"
+  for (const [first, second, kept] of [
+    [24, 32, "{spacing.24}"],
+    [24, 16, "{spacing.24}"], // The second one is what code has.
+    [16, 24, "{spacing.16}"], // The first one is.
+  ]) {
+    const run = await sync({}, pair({ number: first }, { number: second }))
+    assert.deepEqual(problemsOf(run), { "inset.md": problem })
+    assert.equal(run.read("semantics/base.json").inset.md.$value, kept)
+  }
+  // One that cannot be read is named for that, and the first still counts.
+  const { result, read } = await sync({}, pair({ number: 24 }, {}))
+  assert.equal(result.conflicts.length, 1)
+  assert.equal(read("semantics/base.json").inset.md.$value, "{spacing.24}")
 })
 
 test("a new FLOAT variable in font-weight is a font weight", async () => {

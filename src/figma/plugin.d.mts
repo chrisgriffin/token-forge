@@ -37,6 +37,8 @@ export interface SnapshotGradient {
   kind: "linear" | "radial" | "conic" | "diamond"
   /** In degrees, as CSS counts them. */
   angle?: number
+  /** From 0 to 1. Left out when the gradient is solid. */
+  opacity?: number
   stops: ({ position: number; rgba: number[] } & Partial<SnapshotAlias>)[]
 }
 

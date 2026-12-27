@@ -2,8 +2,6 @@
 
 token-forge builds a design system's tokens into CSS custom properties. The tokens are JSON files in the [DTCG](https://www.designtokens.org/tr/2025.10/format/) format, and [Terrazzo](https://terrazzo.app) does the parsing.
 
-**Nothing is released yet.** The package is not on npm.
-
 - **Themes:** light and dark values on one token. Each theme gets its own `[data-theme]` block, so a light area can sit inside a dark page.
 - **Breakpoints:** a token can hold a value per breakpoint, written as `@media` blocks from the smallest up.
 - **Fluid sizes:** a minimum and a maximum become one `clamp()`.
@@ -12,6 +10,14 @@ token-forge builds a design system's tokens into CSS custom properties. The toke
 - **Checks:** a build fails on a color pair with too little contrast in any theme, on text under 12px, and on two files that define the same token.
 - **Manifest:** a list of every token's final value in each theme, for docs pages.
 - **Figma:** variables, text styles and gradients from a Figma file read into the token files.
+
+## Install
+
+Needs Node 22 or newer.
+
+```sh
+npm install --save-dev token-forge
+```
 
 ## Set up a project
 
@@ -23,7 +29,7 @@ import { defineConfig } from "token-forge"
 export default defineConfig({ prefix: "ds" })
 ```
 
-`token-forge build` writes `tokens/css/tokens.css`. `token-forge manifest` prints the manifest as JSON.
+`npx token-forge build` writes `tokens/css/tokens.css`. `npx token-forge manifest` prints the manifest as JSON.
 
 ## Token files
 
@@ -205,13 +211,11 @@ A collection takes these:
 | `fluid` | `[]` | On a breakpoint axis, groups that become a fluid size, from the first and last breakpoint. |
 | `single` | `[]` | On a breakpoint axis, groups that only take the last breakpoint's value. |
 
-A text style is a `typography` token: `body/lg` is `typography.body.lg`, and `body/lg/bold` is `typography.body.lg-bold`. A gradient paint style is a `gradient` token, and one style per theme, like `hero/light` and `hero/dark`, is one token with a value per theme.
+A text style is a `typography` token: `body/lg` is `typography.body.lg`, and `body/lg/bold` is `typography.body.lg-bold`. A gradient paint style is a `gradient` token, and one style per theme, like `hero/light` and `hero/dark`, is one token with a value per theme. The opacity Figma gives the whole gradient is its `token-forge.alpha`.
 
 `buildCensusEnvelopes()` gives the same file as the raw answers of Figma's own tools, for a drift checker that reads those.
 
 ## Work on it
-
-Needs Node 22 or newer.
 
 ```sh
 npm ci

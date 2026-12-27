@@ -170,9 +170,10 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
 
   /**
    * A ref as `{ value, alpha }` for a token, `token` being what `id` is today.
-   * `follow` gives the plain ref at the end of an alias inside the snapshot.
+   * `follow` gives the plain ref at the end of an alias inside the snapshot,
+   * `step` the ref one alias on.
    */
-  function read(ref, { id, $type, tier, token, input, follow }) {
+  function read(ref, { id, $type, tier, token, input, follow, step }) {
     const now = token && valueAt(token, input, order)
     const nowAlpha = token?.$extensions?.[ALPHA]
     let plain = ref
@@ -186,6 +187,11 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
         plain = color
         alpha = alphaOf(opacity, nowAlpha)
       }
+    }
+    // A name that points at another name for the same id is read as that one.
+    for (let hops = 0; plain.alias && hops < 10; hops++) {
+      if (aliasTo(plain) !== `{${id}}`) break
+      plain = step?.(plain) ?? plain
     }
     // A primitive is written plain, even where Figma has one alias another.
     if (plain.alias && tier === "primitive" && aliasOf(now) === undefined)
@@ -247,17 +253,35 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
     known.set(id, { ...next, file })
   }
 
+  // Two names can be one token, a step and the size named after it. The second
+  // is read as if it were alone, and has to come to what the first did.
+  function readAgain(id, first, fn) {
+    const proposal = proposals.get(id)
+    const token = known.get(id)
+    proposals.delete(id)
+    try {
+      fn(id)
+      if (!same(proposals.get(id)?.next, proposal?.next))
+        conflict(`is also the id of ${first} in Figma, which has another value`)
+    } finally {
+      proposals.delete(id)
+      if (proposal) proposals.set(id, proposal)
+      if (token) known.set(id, token)
+      else known.delete(id)
+    }
+  }
+
   /** Runs `fn` for one Figma name, and records the conflict that ends it. */
   function attempt(name, idFor, fn) {
     let id
     try {
       id = idFor()
       if (id === null || (id && isIgnored(id))) return
-      const other = nameOf.get(id) ?? name
-      nameOf.set(id, other)
-      if (other !== name) conflict(`is also the id of ${other} in Figma`)
       seen.add(id)
-      fn(id)
+      const first = nameOf.get(id) ?? name
+      nameOf.set(id, first)
+      if (first === name) fn(id)
+      else readAgain(id, first, fn)
     } catch (error) {
       if (!(error instanceof Conflict)) throw error
       const token = tokens.get(id)

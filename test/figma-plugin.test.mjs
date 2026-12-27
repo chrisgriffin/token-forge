@@ -59,6 +59,21 @@ const VARIABLES = {
       d: { color: alias("black"), opacity: alias("gone") },
     },
   },
+  tenth: {
+    name: "opacity/10",
+    resolvedType: "FLOAT",
+    variableCollectionId: "lib",
+    valuesByMode: { v: 10 },
+  },
+  tint: {
+    name: "bg/tint",
+    resolvedType: "COLOR",
+    variableCollectionId: "t",
+    valuesByMode: {
+      l: { color: alias("black"), opacity: alias("tenth") },
+      d: { color: alias("black"), opacity: alias("tenth") },
+    },
+  },
   curve: {
     name: "easing/enter",
     resolvedType: "EASING",
@@ -288,6 +303,20 @@ test("a paint style is read when it is a gradient", async () => {
   ])
 })
 
+test("a gradient has the opacity of its own paint (#12)", async () => {
+  const faded = opacity => ({ ...paint("GRADIENT_LINEAR", RIGHT), opacity })
+  const api = {
+    ...fake(),
+    paintStyles: async () => [
+      { name: "faded", paints: [faded(0.30000001192092896)] },
+      { name: "solid", paints: [faded(1)] },
+    ],
+  }
+  const { gradients } = await buildSnapshot(api, FILES)
+  assert.equal(gradients[0].opacity, 0.3)
+  assert.equal("opacity" in gradients[1], false)
+})
+
 test("a gradient's transform gives its CSS angle", async () => {
   // The transform that turns the layer until the gradient runs `degrees`.
   const turned = degrees => {
@@ -358,6 +387,26 @@ test("the census follows every alias, and brings its targets along", async () =>
     FILES,
   )
   assert.equal(envelopes.length, 1)
+})
+
+test("the census has both halves of a color and its opacity (#12)", async () => {
+  const theme = { ...LOCAL[0], variableIds: ["tint", "scrim", "lost"] }
+  const api = fake([theme])
+  const snapshot = await buildSnapshot(api, FILES)
+  const [{ payload }] = await buildCensusEnvelopes(api, snapshot, FILES)
+  const names = payload.variables.map(({ name }) => name)
+  for (const name of ["color/black", "opacity/10", "opacity/50", "bg/default"])
+    assert.ok(names.includes(name), name)
+  const resolved = name =>
+    payload.variables.find(v => v.name === name).resolvedValuesByMode
+  const black = a => ({ value: { ...rgb(0, 0, 0), a } })
+  assert.deepEqual(resolved("bg/tint"), { light: black(0.1), dark: black(0.1) })
+  assert.deepEqual(resolved("bg/scrim"), {
+    light: black(0.5),
+    dark: black(0.4),
+  })
+  // One half leads nowhere, so neither does the pair.
+  assert.deepEqual(resolved("bg/lost"), {})
 })
 
 test("an alias that loops, or whose collection is gone, still reads", async () => {

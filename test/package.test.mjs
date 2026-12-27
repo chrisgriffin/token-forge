@@ -1,0 +1,40 @@
+// What a consumer gets: the package resolves by its own name, and npm packs
+// its source and nothing else.
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import path from "node:path"
+import pkg from "../package.json" with { type: "json" }
+
+test("token-forge resolves by name through its exports", async () => {
+  assert.equal(pkg.name, "token-forge")
+  assert.equal(
+    import.meta.resolve("token-forge"),
+    new URL("../src/index.mjs", import.meta.url).href,
+  )
+  await import("token-forge")
+})
+
+test("npm packs the source, the README and the license (#14)", () => {
+  assert.equal(pkg.private, undefined)
+  const out = execFileSync("npm", ["pack", "--dry-run", "--json"], {
+    cwd: path.resolve(import.meta.dirname, ".."),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  })
+  const packed = JSON.parse(out)[0].files.map(file => file.path)
+  const besides = packed.filter(file => !/^src\/.+\.m[jt]s$/.test(file))
+  assert.deepEqual(besides.sort(), ["LICENSE", "README.md", "package.json"])
+  assert.deepEqual(
+    packed.filter(file => /test|fixture/i.test(file)),
+    [],
+  )
+  const entries = [
+    ...Object.values(pkg.exports).flatMap(Object.values),
+    ...Object.values(pkg.bin),
+  ].map(file => path.posix.normalize(file))
+  assert.deepEqual(
+    entries.filter(file => !packed.includes(file)),
+    [],
+  )
+})

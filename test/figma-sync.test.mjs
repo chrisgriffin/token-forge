@@ -770,7 +770,7 @@ test("a Figma name becomes a kebab-case id, as the build wants", async () => {
   )
   assert.deepEqual(result.conflicts, [])
   // A gradient's name too.
-  nothing(await sync(HERO, paints(paint("Image/Hero"))))
+  nothing(await sync(HERO, paints(half("Image/Hero"))))
 })
 
 test("two names for one id are fine while they agree (#10)", async () => {
@@ -867,7 +867,7 @@ test("two gradient names for one id with two values are a conflict (#10)", async
   const back = [stop(0, 0, 0.2, 0.6), stop(1, 0, 0, 0)]
   const run = await sync(
     HERO,
-    paints(paint("image/hero"), paint("Image/Hero", { stops: back })),
+    paints(half("image/hero"), half("Image/Hero", { stops: back })),
   )
   assert.deepEqual(problemsOf(run), {
     "image.hero":
@@ -875,7 +875,7 @@ test("two gradient names for one id with two values are a conflict (#10)", async
   })
   assert.deepEqual(run.read("semantics/more.json").image.hero, HERO.image.hero)
   // The same stops under both names agree.
-  nothing(await sync(HERO, paints(paint("image/hero"), paint("Image/Hero"))))
+  nothing(await sync(HERO, paints(half("image/hero"), half("Image/Hero"))))
 })
 
 test("a new FLOAT variable in font-weight is a font weight", async () => {
@@ -1089,6 +1089,7 @@ test("a text style's bound variables win over its plain values", async () => {
     },
     styles(
       style("body/lg", {
+        fontStyle: "Bold",
         bound: {
           fontSize: LG,
           fontFamily: { alias: "font-family/label", collection: "static" },
@@ -1148,6 +1149,88 @@ test("a weight that was an alias stays one", async () => {
   )
 })
 
+test("a weight Figma does not draw is reported (#12)", async () => {
+  const tokens = {
+    ...TYPE,
+    "font-weight": {
+      normal: { $type: "fontWeight", $value: 400 },
+      strong: { $type: "fontWeight", $value: 700 },
+    },
+  }
+  const bound = name => ({
+    fontSize: LG,
+    fontStyle: { alias: name, collection: "static" },
+  })
+  const run = await sync(
+    tokens,
+    styles(
+      style("body/lg", {
+        fontStyle: "Bold",
+        bound: bound("font-weight/normal"),
+      }),
+    ),
+  )
+  assert.deepEqual(run.result.changes, [])
+  assert.deepEqual(problemsOf(run), {
+    "typography.body.lg":
+      "is drawn in Bold, and its weight variable is {font-weight.normal}, 400",
+  })
+  const { more } = await sync(
+    tokens,
+    styles(
+      style("body/lg", {
+        fontStyle: "Bold",
+        bound: bound("font-weight/strong"),
+      }),
+    ),
+  )
+  assert.equal(
+    more.typography.body.lg.$value.fontWeight,
+    "{font-weight.strong}",
+  )
+})
+
+test("a plain alias of the variable a style binds stays (#12)", async () => {
+  const bound = {
+    fontSize: LG,
+    fontFamily: { alias: "font-family/inter", collection: "primitives" },
+  }
+  nothing(await sync(TYPE, styles(style("body/lg", { bound }))))
+
+  // One with a value per breakpoint is more than that variable.
+  const size = alias("dimension", "size.600")
+  const tokens = {
+    ...TYPE,
+    "font-size": {
+      lg: {
+        ...size,
+        $extensions: { mode: { sm: "{size.600}", lg: "{size.1400}" } },
+      },
+    },
+  }
+  const { more } = await sync(
+    tokens,
+    styles(
+      style("body/lg", {
+        bound: { fontSize: to("size/600") },
+        fontSizePx: 600,
+      }),
+    ),
+  )
+  assert.equal(more.typography.body.lg.$value.fontSize, "{size.600}")
+})
+
+test("a style bound to a variable names leaves out is read as drawn (#12)", async () => {
+  const names = withFigma({ figma: { names: { "font-family/wide": null } } })
+  const wide = {
+    bound: {
+      fontSize: LG,
+      fontFamily: { alias: "font-family/wide", collection: "primitives" },
+    },
+  }
+  nothing(await sync(TYPE, styles(style("body/lg", wide)), { config: names }))
+})
+
 test("an automatic line height keeps code's", async () => {
   const auto = { lineHeight: undefined }
   nothing(await sync(TYPE, styles(style("body/lg", auto))))
@@ -1205,10 +1288,12 @@ const paint = (name, more) => ({
   stops: [stop(0, 0, 0, 0), stop(1, 0, 0.2, 0.6)],
   ...more,
 })
+/** One at the opacity `HERO` has. */
+const half = (name, more) => paint(name, { opacity: 0.5, ...more })
 const paints = (...gradients) => snapshotOf({}, { gradients })
 
 test("a gradient that is the same, solid or faded, changes nothing", async () => {
-  nothing(await sync(HERO, paints(paint("image/hero"))))
+  nothing(await sync(HERO, paints(half("image/hero"))))
   const faded = [stop(0, 0, 0, 0, 0.5), stop(1, 0, 0.2, 0.6, 0.5)]
   nothing(await sync(HERO, paints(paint("image/hero", { stops: faded }))))
   // The order of the keys says nothing.
@@ -1221,21 +1306,143 @@ test("a gradient that is the same, solid or faded, changes nothing", async () =>
       },
     },
   }
-  nothing(await sync(turned, paints(paint("image/hero"))))
+  nothing(await sync(turned, paints(half("image/hero"))))
   // One style per theme, both the same.
   nothing(
-    await sync(
-      HERO,
-      paints(paint("image/hero/light"), paint("image/hero/dark")),
-    ),
+    await sync(HERO, paints(half("image/hero/light"), half("image/hero/dark"))),
   )
+})
+
+test("a gradient's own opacity is its token-forge.alpha (#12)", async () => {
+  const ends = (black, blue) => [
+    { ...stop(0, 0, 0, 0), ...to(black) },
+    { ...stop(1, 0, 0.2, 0.6), ...to(blue) },
+  ]
+  const hero = more =>
+    paint("image/hero", {
+      stops: ends("color/black", "color/blue/600"),
+      ...more,
+    })
+  const alphaOf = async (tokens, ...gradients) => {
+    const { more } = await sync(tokens, paints(...gradients))
+    return more.image.hero.$extensions[ALPHA]
+  }
+  nothing(await sync(HERO, paints(hero({ opacity: 0.5 }))))
+  assert.equal(await alphaOf(HERO, hero({ opacity: 0.3 })), 0.3)
+  assert.equal(await alphaOf(HERO, hero()), undefined)
+
+  // An alias of the same opacity stays.
+  const { hero: token } = HERO.image
+  const $extensions = { ...token.$extensions, [ALPHA]: "{opacity.half}" }
+  const tokens = {
+    opacity: { half: number(0.5) },
+    image: { hero: { ...token, $extensions } },
+  }
+  assert.equal(
+    await alphaOf(
+      tokens,
+      hero({ opacity: 0.5, stops: ends("color/white", "color/blue/600") }),
+    ),
+    "{opacity.half}",
+  )
+
+  // An alias of a faded gradient is as faded as that one.
+  const banner = {
+    image: { ...HERO.image, banner: alias("gradient", "image.hero") },
+  }
+  nothing(
+    await sync(banner, paints(hero({ name: "image/banner", opacity: 0.5 }))),
+  )
+
+  // Code can hold the fade in the stops, and Figma on the paint.
+  const see = srgb(1, 0, 0)
+  const drawn = {
+    image: {
+      hero: {
+        ...token,
+        $value: [
+          { color: { ...see, alpha: 0.3 }, position: 0 },
+          { color: { ...see, alpha: 0.3 }, position: 1 },
+        ],
+        $extensions: { [GRADIENT]: { angle: 90 } },
+      },
+    },
+  }
+  const red = [stop(0, 1, 0, 0), stop(1, 1, 0, 0)]
+  nothing(await sync(drawn, paints(hero({ stops: red, opacity: 0.3 }))))
+  const { more, cwd } = await sync(drawn, paints(hero({ opacity: 0.3 })))
+  assert.deepEqual(more.image.hero, {
+    ...token,
+    $extensions: { [GRADIENT]: { angle: 90 }, [ALPHA]: 0.3 },
+  })
+  assert.match(
+    await buildCss({ cwd, config }),
+    /--ds-image-hero: linear-gradient\(90deg, rgb\(0% 0% 0% \/ 0\.3\) 0%/,
+  )
+
+  assert.deepEqual(
+    problemsOf(
+      await sync(
+        HERO,
+        paints(
+          hero({ name: "image/hero/light", opacity: 0.5 }),
+          hero({ name: "image/hero/dark", opacity: 0.2 }),
+        ),
+      ),
+    ),
+    {
+      "image.hero": "has a different opacity in each theme; a token has one",
+    },
+  )
+})
+
+test("a stop Figma left alone keeps code's fade in its color (#12)", async () => {
+  const files = {
+    "primitives/shade.json": {
+      shade: {
+        "red-30": { $type: "color", $value: srgb(1, 0, 0, 0.3) },
+        "blue-30": { $type: "color", $value: srgb(0, 0.2, 0.6, 0.3) },
+      },
+    },
+  }
+  const shaded = (...colors) => ({
+    image: {
+      hero: {
+        $type: "gradient",
+        $value: colors.map((color, i) => ({ color, position: i })),
+        $extensions: { [GRADIENT]: { angle: 90 } },
+      },
+    },
+  })
+  const red = stop(0, 1, 0, 0)
+  const blue = stop(1, 0, 0.2, 0.6)
+  const hero = (...stops) => paint("image/hero", { stops, opacity: 0.3 })
+  const both = shaded("{shade.red-30}", "{shade.red-30}")
+  nothing(await sync(both, paints(hero(red, stop(1, 1, 0, 0))), { files }))
+
+  // An alias stop: the edited one takes the primitive at that fade.
+  const run = await sync(both, paints(hero(red, blue)), { files })
+  assert.deepEqual(problemsOf(run), {})
+  assert.deepEqual(
+    run.more.image.hero,
+    shaded("{shade.red-30}", "{shade.blue-30}").image.hero,
+  )
+
+  // A literal stop: the edited one is that color at that fade.
+  const see = srgb(1, 0, 0, 0.3)
+  const { more } = await sync(shaded(see, see), paints(hero(red, blue)))
+  assert.deepEqual(more.image.hero.$value, [
+    { color: see, position: 0 },
+    { color: srgb(0, 0.2, 0.6, 0.3), position: 1 },
+  ])
+  assert.equal(more.image.hero.$extensions[ALPHA], undefined)
 })
 
 test("a gradient's stops, kind and angle are read", async () => {
   const { more } = await sync(
     HERO,
     paints(
-      paint("image/hero", {
+      half("image/hero", {
         kind: "conic",
         angle: 45,
         stops: [
@@ -1270,8 +1477,8 @@ test("a gradient that differs by theme has a value per theme", async () => {
   const { more, cwd } = await sync(
     HERO,
     paints(
-      paint("image/hero/light"),
-      paint("image/hero/dark", {
+      half("image/hero/light"),
+      half("image/hero/dark", {
         stops: [stop(0, 1, 1, 1), stop(1, 0, 0.2, 0.6)],
       }),
     ),

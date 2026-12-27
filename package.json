@@ -1,6 +1,6 @@
 {
   "name": "token-forge",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Builds design tokens into CSS: themes, breakpoints, fluid sizes, alpha and contrast checks, on Terrazzo.",
   "keywords": [
     "design-tokens",

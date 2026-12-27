@@ -26,7 +26,8 @@ const STUBS = {
   },
   "create-github-release.yml": {
     calls: "create-github-release",
-    permissions: { contents: "write" },
+    // `id-token` signs the run in to npm; NPM_TOKEN is the fallback (#16).
+    permissions: { contents: "write", "id-token": "write" },
     secrets: ["NPM_TOKEN"],
   },
   "release-pr.yml": {

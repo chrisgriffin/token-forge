@@ -295,17 +295,14 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
 
   return {
     tokens,
-    config,
     snapshot,
     settings,
-    figma,
     themes,
     order,
     base,
     isFixed,
     isIgnored,
     isUnitless,
-    isPercent,
     known,
     proposals,
     conflicts,

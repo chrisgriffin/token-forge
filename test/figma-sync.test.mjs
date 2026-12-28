@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 
+import { defineConfig } from "../src/config.mjs"
+import { createContext } from "../src/figma/context.mjs"
 import { syncFigma, syncReport } from "../src/figma/index.mjs"
 import { buildCss } from "../src/index.mjs"
 import {
@@ -1565,4 +1567,13 @@ test("the report is a table of what changed, what is held and why", async () => 
   )
   const same = await sync({}, snapshotOf({ theme: { "bg/default": BG } }))
   assert.match(syncReport({ ...same.result, codeOnly: [] }), /match Figma/)
+})
+
+test("createContext returns only the keys its consumers read (#20)", () => {
+  const context = createContext(
+    { tokens: new Map(), config: defineConfig(config) },
+    { file: "web", collections: [] },
+  )
+  for (const key of ["config", "figma", "isPercent"])
+    assert.equal(key in context, false, `${key} is in the context`)
 })

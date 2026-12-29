@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
-import { ALIAS, isObject } from "./config.mjs"
+import { ALIAS, isObject, REDUCED } from "./config.mjs"
 
 export const SOURCE_DIR = "tokens/json"
 
@@ -100,18 +100,20 @@ export function aliasesIn(value) {
 export const aliasOf = value =>
   typeof value === "string" ? ALIAS.exec(value)?.[1] : undefined
 
-/** Every value a token holds: its own and one per theme or breakpoint. */
+/** Every value a token holds: its own and each one in `$extensions.mode`. */
 export const valuesOf = token => [
   token.$value,
   ...Object.values(token.$extensions?.mode ?? {}),
 ]
 
 /**
- * A token's value in a theme and at a breakpoint. `order` is the breakpoints,
- * smallest first: one with no value of its own keeps the one before it.
+ * A token's value in a theme, at a breakpoint and under a `motion` of
+ * "reduced". `order` is the breakpoints, smallest first: one with no value of
+ * its own keeps the one before it.
  */
-export function valueAt(token, { theme, breakpoint }, order) {
+export function valueAt(token, { theme, breakpoint, motion }, order) {
   const mode = token.$extensions?.mode ?? {}
+  if (motion === REDUCED && Object.hasOwn(mode, REDUCED)) return mode[REDUCED]
   if (Object.hasOwn(mode, theme)) return mode[theme]
   const name = order
     .slice(0, order.indexOf(breakpoint) + 1)
@@ -124,6 +126,23 @@ export function typeIn(tokens, id, seen = []) {
   const token = tokens.get(id)
   if (!token || token.$type || seen.includes(id)) return token?.$type
   return typeIn(tokens, aliasOf(token.$value), [...seen, id])
+}
+
+/**
+ * Whether a token is a duration or a transition that takes as long as ever
+ * under reduced motion: no value for it, on the token or on the duration it
+ * reads.
+ */
+export function stillMoves(tokens, id) {
+  if (!["duration", "transition"].includes(typeIn(tokens, id))) return false
+  const seen = new Set()
+  for (let next = id; tokens.has(next) && !seen.has(next);) {
+    const { $value, $extensions } = tokens.get(next)
+    if (Object.hasOwn($extensions?.mode ?? {}, REDUCED)) return false
+    seen.add(next)
+    next = aliasOf($value) ?? aliasOf($value?.duration)
+  }
+  return true
 }
 
 // `badge.json` holds `badge.…` and nothing else, so an id always says which

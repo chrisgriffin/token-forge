@@ -4,6 +4,7 @@
 import { isDeepStrictEqual as same } from "node:util"
 
 import { ALIASED_TYPES } from "../checks.mjs"
+import { REDUCED } from "../config.mjs"
 import { matcher } from "../match.mjs"
 import { ALPHA, FLUID, GRADIENT } from "../resolve.mjs"
 import { aliasOf, fileFor, typeIn, valueAt } from "../source.mjs"
@@ -50,9 +51,12 @@ export function withExtension(extensions, key, value) {
 /** How a token reads in the report: its value, and what its extensions add. */
 function describe({ $value, $extensions = {} }) {
   const { mode, [ALPHA]: alpha, [FLUID]: fluid } = $extensions
-  const values = mode
-    ? Object.entries(mode).map(([name, value]) => `${name} ${show(value)}`)
-    : [show($value)]
+  const modes = Object.entries(mode ?? {})
+  // The modes say what $value repeats, except the one for reduced motion.
+  const values = [
+    ...(modes.every(([name]) => name === REDUCED) ? [show($value)] : []),
+    ...modes.map(([name, value]) => `${name} ${show(value)}`),
+  ]
   return [
     values.join(", "),
     ...(fluid ? [`fluid from ${show(fluid.min)}`] : []),
@@ -64,8 +68,34 @@ function describe({ $value, $extensions = {} }) {
 export const zip = (names, values) =>
   Object.fromEntries(names.map((name, i) => [name, values[i]]))
 
-/** `current` is what the tokens come to, `tokens` unless some are proposed. */
-export function createContext({ tokens, config }, snapshot, current = tokens) {
+/** A token's modes when they are a value for reduced motion. */
+const motionOf = token => {
+  const mode = token?.$extensions?.mode
+  return mode && Object.hasOwn(mode, REDUCED) ? mode : undefined
+}
+const atRest = tokens =>
+  new Map(
+    [...tokens].map(([id, token]) => [
+      id,
+      motionOf(token)
+        ? {
+            ...token,
+            $extensions: withExtension(token.$extensions, "mode", undefined),
+          }
+        : token,
+    ]),
+  )
+
+/** `current` is what the tokens come to, `source` unless some are proposed. */
+export function createContext(
+  { tokens: source, config },
+  snapshot,
+  current = source,
+) {
+  // Figma has no reduced motion, so no reader sees a token's value for it, and
+  // `propose` puts it back.
+  const readable = map => (config.reducedMotion ? atRest(map) : map)
+  const tokens = readable(source)
   const { figma, themes } = config
   const settings = figma.files[snapshot.file]
   const order = config.breakpoints?.order ?? []
@@ -75,7 +105,7 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
   const isUnitless = matcher(figma.unitless)
   const isPercent = matcher(figma.percent)
 
-  const known = new Map(current) // With every token proposed so far.
+  const known = new Map(readable(current)) // With every token proposed so far.
   const proposals = new Map()
   const conflicts = []
   const seen = new Set() // Ids Figma has, whatever became of them.
@@ -238,6 +268,14 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
       same(token.$extensions ?? {}, $extensions)
     )
       return
+    const motion = config.reducedMotion && motionOf(source.get(id))
+    if (motion && ("mode" in $extensions || FLUID in $extensions))
+      conflict(
+        "has more than one value, and a value for reduced motion in code; a token has one or the other",
+      )
+    const kept = motion
+      ? { ...next, $extensions: withExtension($extensions, "mode", motion) }
+      : next
     const file = token?.file ?? fileFor(tokens, id, tier)
     if (!file)
       conflict(`is new, and no ${tier} file holds the group "${groupOf(id)}"`)
@@ -246,9 +284,9 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
       kind: token ? "changed" : "added",
       tier,
       file,
-      ...(token && { from: describe(token) }),
-      to: describe(next),
-      next,
+      ...(token && { from: describe(source.get(id)) }),
+      to: describe(kept),
+      next: kept,
     })
     known.set(id, { ...next, file })
   }
@@ -284,7 +322,7 @@ export function createContext({ tokens, config }, snapshot, current = tokens) {
       else readAgain(id, first, fn)
     } catch (error) {
       if (!(error instanceof Conflict)) throw error
-      const token = tokens.get(id)
+      const token = source.get(id)
       conflicts.push({
         id: id ?? name,
         problem: error.message,

@@ -12,6 +12,7 @@ import { aliasOf } from "./source.mjs"
  * - `value`: in the default theme, at the smallest breakpoint
  * - `parts`: a text style's own properties, by CSS name
  * - `themes`, `breakpoints`: its value in each, when it follows one
+ * - `reduced`: its value under reduced motion, when it has one
  * - `fluid`: the smallest and largest size of a fluid one
  */
 export async function buildManifest(options) {
@@ -44,6 +45,9 @@ export async function buildManifest(options) {
       }),
       ...(axis === "breakpoint" && {
         breakpoints: perInput(id, inputs.breakpoints, "breakpoint"),
+      }),
+      ...(axis === "motion" && {
+        reduced: written(id, inputs.motion[0]).value,
       }),
       ...(fluid && {
         fluid: {

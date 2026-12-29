@@ -48,7 +48,12 @@ export interface Config {
   /** Starts every custom property: `"ds"` gives `--ds-color-bg`. */
   prefix: string
   /** Default: `{ names: ["light", "dark"], default: "light" }`. */
-  themes?: { names?: string[]; default?: string }
+  themes?: Themes
+  /**
+   * Writes each token's `reduced` value for a person who asked for less
+   * motion. Every duration and transition then needs one. Default: `false`.
+   */
+  reducedMotion?: boolean
   /** Colors with one value for every theme. Default: none. */
   fixedColors?: TokenPattern[]
   /**
@@ -69,6 +74,22 @@ export interface Config {
   contrast?: ContrastPair[]
   /** The Figma files `@chrisgriffinio/token-forge/figma` reads. Default: none. */
   figma?: FigmaConfig | null
+}
+
+export interface Themes {
+  names?: string[]
+  /** The one on `:root`. Default: the first. */
+  default?: string
+  /**
+   * Which scheme each theme is, by its name. Writes `color-scheme` with each
+   * theme. Default: none written.
+   */
+  colorScheme?: Record<string, "light" | "dark"> | null
+  /**
+   * Gives a machine set the other way from the default theme the first theme
+   * of that scheme. Needs `colorScheme`. Default: `false`.
+   */
+  followSystem?: boolean
 }
 
 export interface ContrastPair {
@@ -101,6 +122,8 @@ export interface ManifestEntry {
   themes?: Record<string, string>
   /** Its value at each breakpoint, when it follows one. */
   breakpoints?: Record<string, string>
+  /** Its value under reduced motion, when it has one. */
+  reduced?: string
   /** The two ends of a fluid size. */
   fluid?: { min: string; max: string }
 }

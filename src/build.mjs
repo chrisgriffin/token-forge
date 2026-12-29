@@ -2,10 +2,21 @@
 //
 //   :root                       every shipped token, in the default theme and
 //                               at the smallest breakpoint
+//   @media (prefers-color-scheme: …)
+//                               the theme for a machine set the other way
+//                               from the default theme
 //   [data-theme="<theme>"]      the tokens that follow the theme, one block per
 //                               theme, the default one too, so any part of a
 //                               page can switch to any theme
 //   @media (min-width: …)       the tokens that follow the breakpoint
+//   @media (prefers-reduced-motion: reduce)
+//                               the tokens with a value for reduced motion
+//
+// The machine's theme comes before the [data-theme] blocks: an attribute
+// weighs what `:root` does, so the later block wins, and a page that names its
+// theme keeps it. With color schemes in the config, `:root` and every theme's
+// block set `color-scheme` too. With no token that follows the theme there are
+// no such blocks: every theme looks the same.
 //
 // A token that is one alias of a shipped token is written as a `var()` of it.
 // Every other value is written out, so nothing in the CSS names a token that
@@ -24,6 +35,7 @@ import css from "@terrazzo/plugin-css"
 import { generateShorthand, transformCSSValue } from "@terrazzo/token-tools/css"
 
 import { checkSource, lintRules, nameContrastPairs } from "./checks.mjs"
+import { systemTheme } from "./config.mjs"
 import { matcher } from "./match.mjs"
 import { openProject } from "./project.mjs"
 import { clampText, createModel, sizeText } from "./resolve.mjs"
@@ -123,8 +135,7 @@ async function lint(resolve, { inputs, config }, sources, terrazzo, logger) {
     }
   }
   const isContrast = id => id === "a11y/min-contrast"
-  for (const input of [...inputs.themes, ...inputs.breakpoints.slice(1)])
-    await run(input, id => !isContrast(id))
+  for (const input of inputs.all) await run(input, id => !isContrast(id))
   for (const input of inputs.themes)
     await run(input, isContrast, text =>
       nameContrastPairs(text, config, input.theme),
@@ -132,30 +143,50 @@ async function lint(resolve, { inputs, config }, sources, terrazzo, logger) {
   if (errors.size) throw new Error([...errors].join("\n\n"))
 }
 
-const only = (model, axis) =>
-  [...model.tokens.keys()].filter(id => model.axis(id) === axis)
+// Terrazzo writes `color-scheme` only with the selectors it has deprecated.
+const withScheme = (scheme, text, indent) =>
+  scheme ? `color-scheme: ${scheme};\n\n${indent}${text}` : text
+const rule = (selector, scheme) => text =>
+  `${selector} {\n  ${withScheme(scheme, text, "  ")}\n}`
+const mediaRule = (query, scheme) => text =>
+  `@media (${query}) {\n  :root {\n    ${withScheme(scheme, text, "    ")}\n  }\n}`
 
 function permutations(model, isShipped) {
   const { inputs, widths, config } = model
-  const themed = only(model, "theme").filter(isShipped)
-  const responsive = only(model, "breakpoint").filter(isShipped)
+  const { names, default: base, colorScheme, followSystem } = config.themes
+  const schemeOf = theme => colorScheme?.[theme]
+  const system = followSystem ? systemTheme(config.themes) : undefined
+  // One block per input, of the tokens that follow the axis.
+  const blocks = (axis, list, prepareFor) => {
+    const include = [...model.tokens.keys()].filter(
+      id => model.axis(id) === axis && isShipped(id),
+    )
+    return include.length
+      ? list.map(input => ({ input, include, prepare: prepareFor(input) }))
+      : []
+  }
   return [
-    { input: inputs.base, prepare: text => `:root {\n  ${text}\n}` },
-    ...(themed.length && config.themes.names.length > 1
-      ? inputs.themes.map(input => ({
-          input,
-          include: themed,
-          prepare: text => `[data-theme="${input.theme}"] {\n  ${text}\n}`,
-        }))
-      : []),
-    ...(responsive.length
-      ? inputs.breakpoints.slice(1).map((input, i) => ({
-          input,
-          include: responsive,
-          prepare: text =>
-            `@media (min-width: ${widths[i + 1]}px) {\n  :root {\n    ${text}\n  }\n}`,
-        }))
-      : []),
+    { input: inputs.base, prepare: rule(":root", schemeOf(base)) },
+    ...blocks(
+      "theme",
+      inputs.themes.filter(({ theme }) => theme === system),
+      () =>
+        mediaRule(
+          `prefers-color-scheme: ${schemeOf(system)}`,
+          schemeOf(system),
+        ),
+    ),
+    ...blocks("theme", names.length > 1 ? inputs.themes : [], ({ theme }) =>
+      rule(`[data-theme="${theme}"]`, schemeOf(theme)),
+    ),
+    ...blocks("breakpoint", inputs.breakpoints.slice(1), ({ breakpoint }) =>
+      mediaRule(
+        `min-width: ${widths[config.breakpoints.order.indexOf(breakpoint)]}px`,
+      ),
+    ),
+    ...blocks("motion", inputs.motion, () =>
+      mediaRule("prefers-reduced-motion: reduce"),
+    ),
   ]
 }
 

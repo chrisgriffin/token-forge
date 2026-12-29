@@ -3,11 +3,12 @@
 token-forge builds a design system's tokens into CSS custom properties. The tokens are JSON files in the [DTCG](https://www.designtokens.org/tr/2025.10/format/) format, and [Terrazzo](https://terrazzo.app) does the parsing.
 
 - **Themes:** light and dark values on one token. Each theme gets its own `[data-theme]` block, so a light area can sit inside a dark page.
+- **The reader's machine:** a page can follow its light or dark setting, set `color-scheme` with the theme, and use a token's value for reduced motion.
 - **Breakpoints:** a token can hold a value per breakpoint, written as `@media` blocks from the smallest up.
 - **Fluid sizes:** a minimum and a maximum become one `clamp()`.
 - **Alpha:** a token can point at another color and set its own opacity.
 - **Units:** sizes are written in px in the source and in rem in the CSS.
-- **Checks:** a build fails on a color pair with too little contrast in any theme, on text under 12px, and on two files that define the same token.
+- **Checks:** a build fails on a color pair with too little contrast in any theme, on text under 12px, on a duration with no value for reduced motion, and on two files that define the same token.
 - **Manifest:** a list of every token's final value in each theme, for docs pages.
 - **Figma:** variables, text styles and gradients from a Figma file read into the token files.
 
@@ -63,6 +64,24 @@ A token's name is its id with dashes: `color.bg.default` is `--ds-color-bg-defau
 }
 ```
 
+### Values for reduced motion
+
+With `reducedMotion` on, a token can hold a `reduced` value, for a person who asked their machine for less motion. `$value` is its value the rest of the time.
+
+```json
+{
+  "duration": {
+    "fast": {
+      "$type": "duration",
+      "$value": "{duration.100}",
+      "$extensions": { "mode": { "reduced": "{duration.0}" } }
+    }
+  }
+}
+```
+
+Every semantic duration needs one, or has to be an alias of a token that has one. So does every transition, or the duration it reads. A token of another type can have one too, except a color. A token with a `reduced` value has no values per theme or per breakpoint.
+
 ### Extensions
 
 Each key goes in a token's `$extensions`.
@@ -83,6 +102,9 @@ Only `prefix` is required.
 | --- | --- | --- |
 | `prefix` | none | Starts every custom property. |
 | `themes` | `{ names: ["light", "dark"], default: "light" }` | The themes. The default one is also on `:root`. When you give `names` alone, the first is the default. |
+| `themes.colorScheme` | `null` | Which scheme each theme is: `{ light: "light", dark: "dark" }`. Writes `color-scheme` with each theme, so scrollbars and form controls match it. With no token that follows the theme, only `:root` has it. |
+| `themes.followSystem` | `false` | A page follows the machine's light or dark setting. See [Follow the machine's theme](#follow-the-machines-theme). |
+| `reducedMotion` | `false` | Writes each token's `reduced` value under `prefers-reduced-motion`. See [Values for reduced motion](#values-for-reduced-motion). |
 | `fixedColors` | `[]` | Semantic colors with one value for every theme. Every other one needs a value per theme. |
 | `breakpoints` | `null` | `{ order: ["sm", "md"], from: "breakpoint" }`: the names, smallest first, and the token group that holds their widths. `from` is `"breakpoint"` when left out. |
 | `fluid` | `null` | `{ viewport: [min, max] }`: the two widths a fluid size grows between, each a number of px or an alias. |
@@ -92,6 +114,21 @@ Only `prefix` is required.
 | `figma` | `null` | The Figma files the tokens come from. See [Read a Figma file](#read-a-figma-file). |
 
 `fixedColors`, `rem` and `internal` take token ids. An id also names everything below it, and `*` stands for one segment: `color.*.brand`.
+
+### Follow the machine's theme
+
+```js
+export default defineConfig({
+  prefix: "ds",
+  themes: {
+    names: ["light", "dark", "dim"],
+    colorScheme: { light: "light", dark: "dark", dim: "dark" },
+    followSystem: true,
+  },
+})
+```
+
+The default theme covers the machines set to its own scheme. The others get the first theme in `names` with the other scheme, here `dark`. A `data-theme` wins over the machine, on the root or on any element below it: set `data-theme="light"` on the root for a page that is only ever light.
 
 ## Checks
 
@@ -103,6 +140,7 @@ A build stops, and names each problem, when:
 - a token has no `$type`, on it or on its group
 - a primitive points at another tier, or has a value per theme
 - a semantic color, font family or easing curve has a value of its own where it should be an alias
+- a duration or a transition has no `reduced` value, or a color has one, with `reducedMotion` on
 - a color is outside sRGB, or an id is not kebab-case
 - an option names a token that does not exist
 
@@ -130,7 +168,7 @@ assert.deepEqual(await unusedComponentTokens({ stylesheets: "src" }), [])
 }
 ```
 
-A token that follows a breakpoint has `breakpoints` in place of `themes`. A fluid size has `fluid`, with its `min` and `max`. A text style has `parts`, with its own properties by CSS name.
+A token that follows a breakpoint has `breakpoints` in place of `themes`, and one with a value for reduced motion has `reduced`. A fluid size has `fluid`, with its `min` and `max`. A text style has `parts`, with its own properties by CSS name.
 
 ## Read a Figma file
 
@@ -161,7 +199,7 @@ const result = await syncFigma({
 console.log(syncReport(result))
 ```
 
-Every token is compared by what its value comes to, so one that already holds Figma's value keeps the way it is written. A plain value in Figma is written as the primitive that holds it, where the token was an alias before or has to be one. A token is never removed, and a Figma variable is never renamed. The files are written as plain JSON, so run your formatter after.
+Every token is compared by what its value comes to, so one that already holds Figma's value keeps the way it is written. A plain value in Figma is written as the primitive that holds it, where the token was an alias before or has to be one. A token is never removed, a Figma variable is never renamed, and a `reduced` value stays as it is. With `reducedMotion` on, a duration that would end up with no `reduced` value is a conflict. The files are written as plain JSON, so run your formatter after.
 
 The result has these lists:
 

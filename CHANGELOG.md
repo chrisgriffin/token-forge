@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.2.0](https://github.com/chrisgriffin/token-forge/compare/v0.1.1...v0.2.0) (2026-12-29)
+
+### Features
+
+* **build:** follow the machine's theme and reduced motion ([#24](https://github.com/chrisgriffin/token-forge/issues/24)) ([8fafa62](https://github.com/chrisgriffin/token-forge/commit/8fafa62c7c9f359c4bada0b20b53957c54f6868b))
+
+### Bug Fixes
+
+* **build:** refuse a reduced color, a transition that still moves, and a sync that drops a reduced value ([#24](https://github.com/chrisgriffin/token-forge/issues/24)) ([44e67b7](https://github.com/chrisgriffin/token-forge/commit/44e67b7fc0c4bebb127854381493f5e5f2a973e3))
+
+### Documentation
+
+* **spec:** Build CSS that follows the machine's theme and reduced motion ([248b412](https://github.com/chrisgriffin/token-forge/commit/248b412272818e1ffc55c9ee0ef7346cc0d5d18b))
+
+### Code Refactoring
+
+* **build:** one block helper, and keep reduced values in one place in the sync ([#24](https://github.com/chrisgriffin/token-forge/issues/24)) ([787dc80](https://github.com/chrisgriffin/token-forge/commit/787dc8081c6c65fcbbef15e0233308ba04b43d17))
+
+### Build System
+
+* **deps:** install the shared configs from npm as @chrisgriffinio/config ([#18](https://github.com/chrisgriffin/token-forge/issues/18)) ([dfc5934](https://github.com/chrisgriffin/token-forge/commit/dfc5934d686a3198135635beacfbe07ffbda635d))
+
 ## [0.1.1](https://github.com/chrisgriffin/token-forge/compare/v0.1.0...v0.1.1) (2026-12-28)
 
 ### Bug Fixes

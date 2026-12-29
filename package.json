@@ -1,5 +1,5 @@
 {
-  "name": "token-forge",
+  "name": "@chrisgriffinio/token-forge",
   "version": "0.1.0",
   "description": "Builds design tokens into CSS: themes, breakpoints, fluid sizes, alpha and contrast checks, on Terrazzo.",
   "keywords": [
@@ -20,6 +20,7 @@
   },
   "type": "module",
   "publishConfig": {
+    "access": "public",
     "registry": "https://registry.npmjs.org"
   },
   "engines": {

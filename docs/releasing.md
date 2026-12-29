@@ -1,6 +1,6 @@
 # Releasing
 
-A release publishes the `token-forge` package to the public npm registry, at a `vX.Y.Z` tag with a GitHub Release.
+A release publishes the `@chrisgriffinio/token-forge` package to the public npm registry, at a `vX.Y.Z` tag with a GitHub Release.
 
 ## How a release happens
 
@@ -23,12 +23,14 @@ All three files are thin stubs that call the shared release workflows in the pub
 
 `src/`, the README, the license and `package.json`. `files` in `package.json` sets that, and `test/package.test.mjs` fails when anything else gets in or an entry point is left out. To see the list, run `npm pack --dry-run`.
 
-The name `token-forge` belongs to whoever publishes it first, so check that `npm view token-forge` answers 404 before the first release.
+The `@chrisgriffinio` scope belongs to the npm account `chrisgriffinio`, so nobody else can take the name. npm makes a scoped package private by default, so `package.json` sets `publishConfig.access` to `public`.
+
+Before changing the name, know that a 404 from `npm view` does not prove a name is free. npm compares a new name without a scope to the ones it has only when the package is published, and refuses one that is too similar.
 
 ## Secrets
 
 - `RELEASE_PR_TOKEN` pushes `release/next` and opens its pull request, and puts `main` back into `develop` after a release. GitHub starts no checks on a pull request opened with the built-in `GITHUB_TOKEN`.
-- `NPM_TOKEN` publishes the package when npm does not accept the run's own sign-in, below. That is the case for the first version, so the token has to be allowed to create a new package. It expires: when a publish fails because the token was refused, replace the secret and retry the publish as below.
+- `NPM_TOKEN` publishes the package when npm does not accept the run's own sign-in, below. That is the case for the first version, so the token has to be allowed to create a new package in the `@chrisgriffinio` scope. It expires: when a publish fails because the token was refused, replace the secret and retry the publish as below.
 
 ## Signing in to npm
 

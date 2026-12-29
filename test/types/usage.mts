@@ -4,9 +4,16 @@ import {
   defineConfig,
   unusedComponentTokens,
   type Config,
-} from "token-forge"
-import { syncFigma, syncReport, type Snapshot } from "token-forge/figma"
-import { buildSnapshot, pluginApi } from "token-forge/figma/plugin"
+} from "@chrisgriffinio/token-forge"
+import {
+  syncFigma,
+  syncReport,
+  type Snapshot,
+} from "@chrisgriffinio/token-forge/figma"
+import {
+  buildSnapshot,
+  pluginApi,
+} from "@chrisgriffinio/token-forge/figma/plugin"
 
 const config: Config = {
   prefix: "ds",

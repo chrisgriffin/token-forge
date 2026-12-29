@@ -67,7 +67,7 @@ export interface Config {
   internal?: TokenPattern[]
   /** Color pairs that must pass WCAG AA in every theme. Default: none. */
   contrast?: ContrastPair[]
-  /** The Figma files `token-forge/figma` reads. Default: none. */
+  /** The Figma files `@chrisgriffinio/token-forge/figma` reads. Default: none. */
   figma?: FigmaConfig | null
 }
 

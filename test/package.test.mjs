@@ -44,3 +44,15 @@ test("npm packs the source, the README and the license (#14)", () => {
     [],
   )
 })
+
+test("every dependency installs from the npm registry, none from git (#18)", () => {
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies }
+  // npm 12 refuses a dependency fetched from git unless the project allows it.
+  assert.deepEqual(
+    Object.entries(deps).filter(([, spec]) =>
+      /^(github:|git[+:]|https?:)/.test(spec),
+    ),
+    [],
+  )
+  assert.equal(pkg.prettier, "@chrisgriffinio/config/prettier")
+})

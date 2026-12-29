@@ -5,7 +5,9 @@ import { buildCss } from "../src/index.mjs"
 import {
   alias,
   color,
+  DURATIONS,
   px,
+  reduced,
   srgb,
   themed,
   withSemantics,
@@ -281,3 +283,100 @@ test("every failed check is reported at once", async () => {
     },
   )
 })
+
+// ---------------------------------------------------------------------------
+// reduced motion
+// ---------------------------------------------------------------------------
+const MOTION = { reducedMotion: true }
+const transition = duration => ({
+  $type: "transition",
+  $value: {
+    duration,
+    delay: { value: 0, unit: "ms" },
+    timingFunction: "{easing.out}",
+  },
+})
+
+for (const [what, tokens, id] of [
+  [
+    "a duration",
+    { duration: { slow: alias("duration", "duration.200") } },
+    "duration\\.slow",
+  ],
+  [
+    "a duration outside the duration group, typed by its alias",
+    { tip: { delay: { $value: "{duration.100}" } } },
+    "tip\\.delay",
+  ],
+  [
+    "a transition",
+    { transition: { fade: transition("{duration.100}") } },
+    "transition\\.fade",
+  ],
+])
+  stops(
+    `${what} with no reduced value stops the build (#24)`,
+    new RegExp(`${id} has no "reduced" value`),
+    tokens,
+    MOTION,
+    DURATIONS,
+  )
+
+test("every duration with no reduced value is named, and no other (#24)", async () => {
+  const duration = {
+    fast: reduced("duration.100", "duration.0"),
+    base: alias("duration", "duration.200"),
+    slow: alias("duration", "duration.200"),
+  }
+  await assert.rejects(
+    check({ duration }, MOTION, DURATIONS),
+    ({ message }) => {
+      assert.deepEqual(message.match(/duration\.\w+ has no "reduced"/g), [
+        'duration.base has no "reduced"',
+        'duration.slow has no "reduced"',
+      ])
+      return true
+    },
+  )
+  // A project that does not ask is not checked.
+  await check({ duration: { base: duration.base } }, {}, DURATIONS)
+})
+
+test("a duration takes its reduced value from the one it is an alias of (#24)", async () => {
+  await check(
+    {
+      duration: { fast: reduced("duration.100", "duration.0") },
+      delay: { tip: alias("duration", "duration.fast") },
+      transition: { fade: transition("{duration.fast}") },
+    },
+    MOTION,
+    DURATIONS,
+  )
+})
+
+stops(
+  "a reduced text size is checked too (#24)",
+  /min-font-size.*typography\.note/s,
+  {
+    typography: {
+      note: {
+        $type: "typography",
+        $value: {
+          fontFamily: "{font-family.inter}",
+          fontSize: "{note.size}",
+          fontWeight: 400,
+          lineHeight: 1.5,
+          letterSpacing: { value: 0, unit: "px" },
+        },
+      },
+    },
+    note: {
+      size: {
+        $type: "dimension",
+        $value: "{font-size.16}",
+        $extensions: { mode: { reduced: "{spacing.8}" } },
+      },
+    },
+  },
+  MOTION,
+)

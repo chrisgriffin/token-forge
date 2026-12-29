@@ -11,7 +11,13 @@ import { project } from "./helpers/project.mjs"
 test("a prefix alone is a config, and every other option has a default", () => {
   assert.deepEqual(defineConfig({ prefix: "ds" }), {
     prefix: "ds",
-    themes: { names: ["light", "dark"], default: "light" },
+    themes: {
+      names: ["light", "dark"],
+      default: "light",
+      colorScheme: null,
+      followSystem: false,
+    },
+    reducedMotion: false,
     fixedColors: [],
     breakpoints: null,
     fluid: null,
@@ -25,7 +31,12 @@ test("a prefix alone is a config, and every other option has a default", () => {
 test("a checked config can be checked again", () => {
   const config = defineConfig({
     prefix: "ds",
-    themes: { names: ["dim", "bright"] },
+    themes: {
+      names: ["dim", "bright"],
+      colorScheme: { dim: "dark", bright: "light" },
+      followSystem: true,
+    },
+    reducedMotion: true,
     breakpoints: { order: ["sm", "lg"] },
     fluid: { viewport: [400, "{size.1400}"] },
     contrast: [{ foreground: "a", background: "b", largeText: true }],
@@ -60,6 +71,63 @@ for (const [what, options, message] of [
     "a default that is not a theme",
     { themes: { default: "sepia" } },
     /"themes.default" is "sepia".*not one of/,
+  ],
+  [
+    "a color scheme that is not an object",
+    { themes: { colorScheme: "dark" } },
+    /"themes.colorScheme" must be an object/,
+  ],
+  [
+    "a theme with no color scheme",
+    { themes: { colorScheme: { light: "light" } } },
+    /"themes.colorScheme" gives dark the scheme undefined; it is "light" or "dark"/,
+  ],
+  [
+    "a color scheme CSS does not have",
+    { themes: { colorScheme: { light: "light", dark: "dim" } } },
+    /gives dark the scheme "dim"/,
+  ],
+  [
+    "a color scheme for no theme",
+    {
+      themes: { colorScheme: { light: "light", dark: "dark", sepia: "light" } },
+    },
+    /"themes.colorScheme" has no option "sepia"/,
+  ],
+  [
+    "followSystem in words",
+    { themes: { followSystem: "yes" } },
+    /"themes.followSystem" must be true or false, got "yes"/,
+  ],
+  [
+    "followSystem with no color schemes",
+    { themes: { followSystem: true } },
+    /"themes.followSystem" needs "themes.colorScheme"/,
+  ],
+  [
+    "followSystem with one scheme",
+    {
+      themes: {
+        colorScheme: { light: "light", dark: "light" },
+        followSystem: true,
+      },
+    },
+    /"themes.followSystem" needs a dark theme/,
+  ],
+  [
+    "reducedMotion in words",
+    { reducedMotion: "yes" },
+    /"reducedMotion" must be true or false, got "yes"/,
+  ],
+  [
+    "a theme named as the reduced value is",
+    { reducedMotion: true, themes: { names: ["full", "reduced"] } },
+    /"reduced" is a theme or a breakpoint, and "reducedMotion" reads it/,
+  ],
+  [
+    "a breakpoint named as the reduced value is",
+    { reducedMotion: true, breakpoints: { order: ["reduced"] } },
+    /"reduced" is a theme or a breakpoint, and "reducedMotion" reads it/,
   ],
   ["breakpoints as a list", { breakpoints: ["sm"] }, /"breakpoints" must be/],
   ["breakpoints with no order", { breakpoints: {} }, /"breakpoints.order" is/],

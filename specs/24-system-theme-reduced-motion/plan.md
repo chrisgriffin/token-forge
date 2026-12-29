@@ -14,7 +14,7 @@ Node ESM, Terrazzo 2.11. Reduced motion is a third axis beside theme and breakpo
 - The machine's block and the theme blocks — the machine's is first. Test: test/build.test.mjs › the machine's theme comes before every data-theme block
 - A dark default — the block is for a light machine. Test: test/build.test.mjs › a dark default follows a light machine
 - Themes of other names, more than one per scheme — the first of the other scheme. Test: test/build.test.mjs › the machine gets the first theme of the other scheme
-- No token follows the theme — the blocks still set `color-scheme`. Test: test/build.test.mjs › color-scheme is set with no themed token
+- No token follows the theme — every theme looks the same, so `color-scheme` is on `:root` alone. Test: test/build.test.mjs › color-scheme is on :root alone with no themed token
 - One theme — `color-scheme` on `:root` alone. Test: test/build.test.mjs › one theme sets color-scheme on :root alone
 - A token that reads a duration — declared again in the reduced block. Test: test/build.test.mjs › a token that reads a reduced value is declared again
 - Themes, breakpoints and reduced motion in one project — each token in its own block, no value lost. Test: test/build.test.mjs › themes, breakpoints and reduced motion build together

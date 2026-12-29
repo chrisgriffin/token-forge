@@ -3,7 +3,7 @@
 // where a token has several.
 import { RECOMMENDED_CONFIG } from "@terrazzo/parser"
 
-import { DEFAULTS } from "./config.mjs"
+import { DEFAULTS, REDUCED } from "./config.mjs"
 import { matcher } from "./match.mjs"
 import { REM_PX, report } from "./resolve.mjs"
 import { aliasesIn, aliasOf, valuesOf } from "./source.mjs"
@@ -99,11 +99,31 @@ function checkThemes({ tokens, typeOf, axis, config }) {
   return problems
 }
 
+// What a person who asked for less motion would still see move.
+function checkMotion({ tokens, typeOf, axis, config }) {
+  if (!config.reducedMotion) return []
+  return [...tokens]
+    .filter(
+      ([id, { tier }]) =>
+        tier === "semantic" &&
+        ["duration", "transition"].includes(typeOf(id)) &&
+        axis(id) !== "motion",
+    )
+    .map(
+      ([id]) =>
+        `${id} has no "${REDUCED}" value; give it one in $extensions.mode, or make it read a token that has one`,
+    )
+}
+
 // Terrazzo's rule reads a text style's resolved size, which for a fluid one is
 // its maximum. The minimum is what a phone shows.
 function checkFluidText({ tokens, typeOf, flat, inputs }) {
   const problems = new Set()
-  for (const input of [...inputs.themes, ...inputs.breakpoints]) {
+  for (const input of [
+    ...inputs.themes,
+    ...inputs.breakpoints,
+    ...inputs.motion,
+  ]) {
     const values = flat(input)
     const check = (id, by, seen = []) => {
       if (!values.has(id) || seen.includes(id)) return
@@ -146,6 +166,7 @@ export function checkSource(model, resolved) {
     ...checkOptions(model),
     ...checkTiers(model),
     ...checkThemes(model),
+    ...checkMotion(model),
     ...checkFluidText(model),
     ...checkPairs(model, resolved),
   ])

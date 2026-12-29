@@ -9,8 +9,10 @@ import { syncFigma, syncReport } from "../src/figma/index.mjs"
 import { buildCss } from "../src/index.mjs"
 import {
   alias,
+  DURATIONS,
   number,
   px,
+  reduced,
   srgb,
   themed,
   withSemantics,
@@ -599,6 +601,56 @@ test("curves, durations, fonts and numbers are read in their token's type", asyn
     "easing.enter": "holds [0,0,0,1], and no primitive is that value",
     "font-family.body": 'holds ["Roboto"], and no primitive is that value',
   })
+})
+
+test("a reduced value stays, whichever collection the token is in (#24)", async () => {
+  const collections = {
+    theme: { axis: "theme" },
+    scale: { axis: "breakpoint" },
+    static: {},
+  }
+  const tokens = {
+    duration: { fast: reduced("duration.100", "duration.0") },
+  }
+  const run = (name, ...ms) => {
+    const modes = { theme: ["light", "dark"], scale: ["sm", "md", "lg"] }[name]
+    const values = Object.fromEntries(
+      (modes ?? ["Mode 1"]).map((mode, i) => [
+        mode,
+        { durationMs: ms[i] ?? ms[0] },
+      ]),
+    )
+    return sync(
+      tokens,
+      snapshotOf({ [name]: { "duration/fast": { type: "TIMING", values } } }),
+      {
+        files: DURATIONS,
+        config: {
+          ...withFigma({ figma: { files: { web: { collections } } } }),
+          reducedMotion: true,
+        },
+      },
+    )
+  }
+  for (const name of Object.keys(collections)) {
+    nothing(await run(name, 100))
+    const { cwd, result, more } = await run(name, 200)
+    assert.deepEqual(
+      more.duration.fast,
+      reduced("duration.200", "duration.0"),
+      name,
+    )
+    assert.match(
+      syncReport(result),
+      /duration\.fast.*duration\.200.*reduced \{duration\.0\}/,
+    )
+    await buildCss({ cwd, config: { ...config, reducedMotion: true } })
+  }
+  for (const name of ["theme", "scale"])
+    assert.match(
+      problemsOf(await run(name, 100, 200))["duration.fast"],
+      /has more than one value, and a value for reduced motion in code/,
+    )
 })
 
 test("a mode the config picks is the one that is read", async () => {

@@ -73,6 +73,20 @@ const SEMANTICS = {
   inset: { md: alias("dimension", "spacing.16") },
 }
 
+const ms = value => ({
+  $type: "duration",
+  $value: { value, unit: "ms" },
+})
+/** A file of durations, in ms. */
+export const DURATIONS = {
+  "primitives/motion.json": {
+    duration: { 0: ms(0), 100: ms(100), 200: ms(200) },
+  },
+}
+/** A duration, and what it is under reduced motion. */
+export const reduced = (id, value) =>
+  alias("duration", id, { mode: { reduced: `{${value}}` } })
+
 /**
  * A project with a small set of primitives and two themed colors, plus the
  * given semantic tokens in a file of their own.
@@ -85,12 +99,15 @@ export const withSemantics = (tokens = {}, files = {}) =>
     ...files,
   })
 
-/** The declarations of one block of a built stylesheet, by property name. */
+/**
+ * The declarations of one block of a built stylesheet, by property name. A
+ * media query's block is the `:root` inside it.
+ */
 export function block(css, selector) {
   const start = css.indexOf(`${selector} {\n`)
   if (start < 0) return undefined
   const body = css.slice(start, css.indexOf("\n}\n", start))
   return Object.fromEntries(
-    [...body.matchAll(/^\s*(--[\w-]+): (.*);$/gm)].map(m => [m[1], m[2]]),
+    [...body.matchAll(/^\s*([\w-]+): (.*);$/gm)].map(m => [m[1], m[2]]),
   )
 }

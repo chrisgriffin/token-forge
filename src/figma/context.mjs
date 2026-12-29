@@ -4,6 +4,7 @@
 import { isDeepStrictEqual as same } from "node:util"
 
 import { ALIASED_TYPES } from "../checks.mjs"
+import { REDUCED } from "../config.mjs"
 import { matcher } from "../match.mjs"
 import { ALPHA, FLUID, GRADIENT } from "../resolve.mjs"
 import { aliasOf, fileFor, typeIn, valueAt } from "../source.mjs"
@@ -50,9 +51,12 @@ export function withExtension(extensions, key, value) {
 /** How a token reads in the report: its value, and what its extensions add. */
 function describe({ $value, $extensions = {} }) {
   const { mode, [ALPHA]: alpha, [FLUID]: fluid } = $extensions
-  const values = mode
-    ? Object.entries(mode).map(([name, value]) => `${name} ${show(value)}`)
-    : [show($value)]
+  const modes = Object.entries(mode ?? {})
+  // The modes say what $value repeats, except the one for reduced motion.
+  const values = [
+    ...(modes.every(([name]) => name === REDUCED) ? [show($value)] : []),
+    ...modes.map(([name, value]) => `${name} ${show(value)}`),
+  ]
   return [
     values.join(", "),
     ...(fluid ? [`fluid from ${show(fluid.min)}`] : []),

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.1](https://github.com/chrisgriffin/token-forge/compare/v0.1.0...v0.1.1) (2026-12-28)
+
+### Bug Fixes
+
+* **package:** publish as @chrisgriffinio/token-forge ([#19](https://github.com/chrisgriffin/token-forge/issues/19)) ([4ccbde6](https://github.com/chrisgriffin/token-forge/commit/4ccbde67183a2a00567f428efc2361308001fe28))
+
+### Code Refactoring
+
+* **figma:** drop unread config, figma and isPercent from createContext's bag ([64e49b5](https://github.com/chrisgriffin/token-forge/commit/64e49b531ea22a01cc85b9020a492ac043d93b98))
+
 ## 0.1.0 (2026-12-26)
 
 ### Features

@@ -16,7 +16,7 @@ token-forge builds a design system's tokens into CSS custom properties. The toke
 Needs Node 22 or newer.
 
 ```sh
-npm install --save-dev token-forge
+npm install --save-dev @chrisgriffinio/token-forge
 ```
 
 ## Set up a project
@@ -24,12 +24,12 @@ npm install --save-dev token-forge
 A project has its token files in `tokens/json/` and one `tokens.config.mjs` beside its `package.json`:
 
 ```js
-import { defineConfig } from "token-forge"
+import { defineConfig } from "@chrisgriffinio/token-forge"
 
 export default defineConfig({ prefix: "ds" })
 ```
 
-`npx token-forge build` writes `tokens/css/tokens.css`. `npx token-forge manifest` prints the manifest as JSON.
+With the package installed, `npx token-forge build` writes `tokens/css/tokens.css`. `npx token-forge manifest` prints the manifest as JSON.
 
 ## Token files
 
@@ -110,7 +110,7 @@ A component token that no stylesheet uses is only visible from the stylesheets, 
 
 ```js
 import assert from "node:assert/strict"
-import { unusedComponentTokens } from "token-forge"
+import { unusedComponentTokens } from "@chrisgriffinio/token-forge"
 
 assert.deepEqual(await unusedComponentTokens({ stylesheets: "src" }), [])
 ```
@@ -134,12 +134,15 @@ A token that follows a breakpoint has `breakpoints` in place of `themes`. A flui
 
 ## Read a Figma file
 
-`token-forge/figma` works out what a Figma file would change in the token files. It has two halves, because only a plugin can read a file's variables on every Figma plan. The plugin reads the open file into plain JSON, the snapshot. `syncFigma()` compares that with the tokens in Node. How the snapshot gets from one to the other is up to the project.
+`@chrisgriffinio/token-forge/figma` works out what a Figma file would change in the token files. It has two halves, because only a plugin can read a file's variables on every Figma plan. The plugin reads the open file into plain JSON, the snapshot. `syncFigma()` compares that with the tokens in Node. How the snapshot gets from one to the other is up to the project.
 
 In the plugin, `files` is the same object as `figma.files` in the config. Bundle it in, because a plugin has no file system to read a config from:
 
 ```js
-import { buildSnapshot, pluginApi } from "token-forge/figma/plugin"
+import {
+  buildSnapshot,
+  pluginApi,
+} from "@chrisgriffinio/token-forge/figma/plugin"
 
 const snapshot = await buildSnapshot(pluginApi(figma), files)
 ```
@@ -147,7 +150,7 @@ const snapshot = await buildSnapshot(pluginApi(figma), files)
 In the project:
 
 ```js
-import { syncFigma, syncReport } from "token-forge/figma"
+import { syncFigma, syncReport } from "@chrisgriffinio/token-forge/figma"
 
 const result = await syncFigma({
   snapshot,

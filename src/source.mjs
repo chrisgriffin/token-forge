@@ -128,6 +128,23 @@ export function typeIn(tokens, id, seen = []) {
   return typeIn(tokens, aliasOf(token.$value), [...seen, id])
 }
 
+/**
+ * Whether a token is a duration or a transition that takes as long as ever
+ * under reduced motion: no value for it, on the token or on the duration it
+ * reads.
+ */
+export function stillMoves(tokens, id) {
+  if (!["duration", "transition"].includes(typeIn(tokens, id))) return false
+  const seen = new Set()
+  for (let next = id; tokens.has(next) && !seen.has(next);) {
+    const { $value, $extensions } = tokens.get(next)
+    if (Object.hasOwn($extensions?.mode ?? {}, REDUCED)) return false
+    seen.add(next)
+    next = aliasOf($value) ?? aliasOf($value?.duration)
+  }
+  return true
+}
+
 // `badge.json` holds `badge.…` and nothing else, so an id always says which
 // component it belongs to.
 function checkComponentFile(tree, file, groups) {

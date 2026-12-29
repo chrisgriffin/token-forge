@@ -80,7 +80,7 @@ With `reducedMotion` on, a token can hold a `reduced` value, for a person who as
 }
 ```
 
-Every semantic duration and transition needs one, or has to read a token that has one. A token of another type can have one too. A token with a `reduced` value has no values per theme or per breakpoint.
+Every semantic duration needs one, or has to be an alias of a token that has one. So does every transition, or the duration it reads. A token of another type can have one too, except a color. A token with a `reduced` value has no values per theme or per breakpoint.
 
 ### Extensions
 
@@ -102,7 +102,7 @@ Only `prefix` is required.
 | --- | --- | --- |
 | `prefix` | none | Starts every custom property. |
 | `themes` | `{ names: ["light", "dark"], default: "light" }` | The themes. The default one is also on `:root`. When you give `names` alone, the first is the default. |
-| `themes.colorScheme` | `null` | Which scheme each theme is: `{ light: "light", dark: "dark" }`. Writes `color-scheme` with each theme, so scrollbars and form controls match it. |
+| `themes.colorScheme` | `null` | Which scheme each theme is: `{ light: "light", dark: "dark" }`. Writes `color-scheme` with each theme, so scrollbars and form controls match it. With no token that follows the theme, only `:root` has it. |
 | `themes.followSystem` | `false` | A page follows the machine's light or dark setting. See [Follow the machine's theme](#follow-the-machines-theme). |
 | `reducedMotion` | `false` | Writes each token's `reduced` value under `prefers-reduced-motion`. See [Values for reduced motion](#values-for-reduced-motion). |
 | `fixedColors` | `[]` | Semantic colors with one value for every theme. Every other one needs a value per theme. |
@@ -140,7 +140,7 @@ A build stops, and names each problem, when:
 - a token has no `$type`, on it or on its group
 - a primitive points at another tier, or has a value per theme
 - a semantic color, font family or easing curve has a value of its own where it should be an alias
-- a duration or a transition has no `reduced` value, with `reducedMotion` on
+- a duration or a transition has no `reduced` value, or a color has one, with `reducedMotion` on
 - a color is outside sRGB, or an id is not kebab-case
 - an option names a token that does not exist
 
@@ -199,7 +199,7 @@ const result = await syncFigma({
 console.log(syncReport(result))
 ```
 
-Every token is compared by what its value comes to, so one that already holds Figma's value keeps the way it is written. A plain value in Figma is written as the primitive that holds it, where the token was an alias before or has to be one. A token is never removed, a Figma variable is never renamed, and a `reduced` value stays as it is. The files are written as plain JSON, so run your formatter after.
+Every token is compared by what its value comes to, so one that already holds Figma's value keeps the way it is written. A plain value in Figma is written as the primitive that holds it, where the token was an alias before or has to be one. A token is never removed, a Figma variable is never renamed, and a `reduced` value stays as it is. With `reducedMotion` on, a duration that would end up with no `reduced` value is a conflict. The files are written as plain JSON, so run your formatter after.
 
 The result has these lists:
 

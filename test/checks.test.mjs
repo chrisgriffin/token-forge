@@ -314,6 +314,56 @@ for (const [what, tokens, id] of [
     DURATIONS,
   )
 
+const FAST = { fast: reduced("duration.100", "duration.0") }
+stops(
+  "a transition with only a reduced delay stops the build (#24)",
+  /transition\.fade has no "reduced" value/,
+  {
+    duration: FAST,
+    transition: {
+      fade: {
+        $type: "transition",
+        $value: {
+          ...transition("{duration.200}").$value,
+          delay: "{duration.fast}",
+        },
+      },
+    },
+  },
+  MOTION,
+  DURATIONS,
+)
+
+const perTheme = {
+  $type: "duration",
+  $value: "{duration.100}",
+  $extensions: { mode: { light: "{duration.100}", dark: "{duration.200}" } },
+}
+stops(
+  "a duration with a value per theme is told what it can have (#24)",
+  /duration\.slow has no "reduced" value, and follows themes; with "reducedMotion" on it has one value and a reduced one/,
+  { duration: { slow: perTheme } },
+  MOTION,
+  DURATIONS,
+)
+
+// Contrast is checked in each theme, which a reduced color would get around.
+for (const [what, themes] of [
+  ["a color", undefined],
+  ["a color in a project with one theme", { names: ["light"] }],
+])
+  test(`${what} with a reduced value stops the build (#24)`, async () => {
+    const files = { "semantics/base.json": {} }
+    await assert.rejects(
+      check(
+        { color: { ink: reduced("color.black", "color.white", "color") } },
+        { ...MOTION, themes, fixedColors: ["color.ink"] },
+        files,
+      ),
+      /color\.ink is a color, and follows reduced motion; a color follows the theme/,
+    )
+  })
+
 test("every duration with no reduced value is named, and no other (#24)", async () => {
   const duration = {
     fast: reduced("duration.100", "duration.0"),

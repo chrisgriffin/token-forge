@@ -15,7 +15,8 @@
 // The machine's theme comes before the [data-theme] blocks: an attribute
 // weighs what `:root` does, so the later block wins, and a page that names its
 // theme keeps it. With color schemes in the config, `:root` and every theme's
-// block set `color-scheme` too.
+// block set `color-scheme` too. With no token that follows the theme there are
+// no such blocks: every theme looks the same.
 //
 // A token that is one alias of a shipped token is written as a `var()` of it.
 // Every other value is written out, so nothing in the CSS names a token that

@@ -653,6 +653,40 @@ test("a reduced value stays, whichever collection the token is in (#24)", async 
     )
 })
 
+test("a duration Figma would leave with no reduced value is reported (#24)", async () => {
+  const tokens = {
+    duration: { fast: reduced("duration.100", "duration.0") },
+    delay: { tip: alias("duration", "duration.fast") },
+  }
+  const timing = durationMs => one("TIMING", { durationMs })
+  const snapshot = snapshotOf({
+    static: { "delay/tip": timing(200), "duration/new": timing(200) },
+  })
+  const run = reducedMotion =>
+    sync(
+      reducedMotion
+        ? tokens
+        : {
+            delay: tokens.delay,
+            duration: { fast: alias("duration", "duration.100") },
+          },
+      snapshot,
+      {
+        files: DURATIONS,
+        config: { ...config, reducedMotion },
+      },
+    )
+  const { result, cwd } = await run(true)
+  const problem = 'has no "reduced" value; give it one in code'
+  assert.deepEqual(problemsOf({ result }), {
+    "delay.tip": problem,
+    "duration.new": problem,
+  })
+  assert.deepEqual(result.changes, [])
+  await buildCss({ cwd, config: { ...config, reducedMotion: true } })
+  assert.deepEqual(problemsOf(await run(false)), {})
+})
+
 test("a mode the config picks is the one that is read", async () => {
   const collections = {
     static: {

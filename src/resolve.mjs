@@ -24,7 +24,7 @@ const GRADIENT_KINDS = ["linear", "radial", "conic"]
 export const REM_PX = 16
 
 // What a token's value can follow, one of them at most, as a message says it.
-const AXES = {
+export const AXES = {
   theme: "themes",
   breakpoint: "breakpoints",
   motion: "reduced motion",

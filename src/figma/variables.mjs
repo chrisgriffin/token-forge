@@ -1,5 +1,4 @@
 // The variables of a snapshot's collections, one token each.
-import { REDUCED } from "../config.mjs"
 import { matcher } from "../match.mjs"
 import { ALPHA, FLUID } from "../resolve.mjs"
 import { aliasOf, typeIn, valueAt } from "../source.mjs"
@@ -110,19 +109,6 @@ export function syncVariables(context) {
       return finish(value, { alpha, mode: old.mode, fluid })
     }
 
-    // Figma has no reduced motion, so a value for it stays. A token that has
-    // one has no room for a value per theme or breakpoint.
-    const isReduced =
-      Object.hasOwn(old.mode ?? {}, REDUCED) &&
-      ![...themes.names, ...order].includes(REDUCED)
-    const finishReduced = (results, alpha) => {
-      if (!allSame(results.map(({ value }) => value)))
-        conflict(
-          "has more than one value, and a value for reduced motion in code; a token has one or the other",
-        )
-      return finish(results[0].value, { alpha, mode: old.mode })
-    }
-
     if (!entry.axis) {
       const mode = entry.mode ?? collection.modes[0]
       if (!collection.modes.includes(mode))
@@ -138,7 +124,6 @@ export function syncVariables(context) {
         return { value: valueAt(token, input, order), alpha: old[ALPHA] }
       })
       const alpha = oneAlpha(results)
-      if (isReduced) return finishReduced(results, alpha)
       const values = results.map(({ value }) => value)
       const $value = values[themes.names.indexOf(themes.default)]
       const isPlain = token ? !old.mode : $type !== "color" || isFixed(id)
@@ -159,12 +144,6 @@ export function syncVariables(context) {
       const last = { ...base, breakpoint: present.at(-1) }
       return finishOne(readMode(present.at(-1), last), last)
     }
-    const readAll = () =>
-      present.map(breakpoint => readMode(breakpoint, { ...base, breakpoint }))
-    if (isReduced) {
-      const results = readAll()
-      return finishReduced(results, oneAlpha(results))
-    }
     if (isFluid) {
       const behind = token && !old[FLUID] ? fluidBehind(token) : undefined
       const ends = old[FLUID] ?? behind
@@ -175,7 +154,9 @@ export function syncVariables(context) {
       if (same(behind, { min, max })) return
       return finish(max, { fluid: same(min, max) ? undefined : { min, max } })
     }
-    const results = readAll()
+    const results = present.map(breakpoint =>
+      readMode(breakpoint, { ...base, breakpoint }),
+    )
     const alpha = oneAlpha(results)
     const values = results.map(({ value }) => value)
     const holds = (name, i) =>

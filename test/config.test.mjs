@@ -112,7 +112,7 @@ for (const [what, options, message] of [
         followSystem: true,
       },
     },
-    /"themes.followSystem" needs a dark theme/,
+    /"themes.followSystem" needs a light theme and a dark one/,
   ],
   [
     "reducedMotion in words",

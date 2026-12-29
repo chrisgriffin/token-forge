@@ -42,7 +42,8 @@ export function report(problems) {
  * Everything the build needs to know about a source under one config:
  *
  * - `inputs`: `base`, and a list of resolver inputs per axis: one per theme,
- *   one per breakpoint, and the one for reduced motion when the config has it
+ *   one per breakpoint, and the one for reduced motion when the config has it.
+ *   `all` has each once
  * - `axis(id)`: "theme", "breakpoint" or "motion" when the token's value
  *   follows one
  * - `flat(input)`: each token's value under an input, as `{ $value, fluid }`
@@ -300,6 +301,12 @@ export function createModel(tokens, config) {
     breakpoints: order.map(breakpoint => ({ ...baseInput, breakpoint })),
     motion: config.reducedMotion ? [{ ...baseInput, motion: REDUCED }] : [],
   }
+  // The smallest breakpoint is the base, which the default theme covers.
+  inputs.all = [
+    ...inputs.themes,
+    ...inputs.breakpoints.slice(1),
+    ...inputs.motion,
+  ]
 
   const widths = order.map(name => {
     const id = `${config.breakpoints.from}.${name}`
@@ -337,30 +344,29 @@ export function createModel(tokens, config) {
     }
     return root
   }
-  const modifier = (list, key, base) => ({
+  const modifier = (list, key) => ({
     contexts: Object.fromEntries(
       list.map(input => [input[key], [tree(input, key)]]),
     ),
-    default: base,
+    default: baseInput[key],
   })
+  const modifiers = {
+    theme: modifier(inputs.themes, "theme"),
+    ...(order.length && {
+      breakpoint: modifier(inputs.breakpoints, "breakpoint"),
+    }),
+    ...(config.reducedMotion && {
+      motion: modifier([baseInput, ...inputs.motion], "motion"),
+    }),
+  }
   const document = {
     name: "token-forge",
     version: "2025.10",
     sets: { tokens: { sources: [tree(baseInput, undefined)] } },
-    modifiers: {
-      theme: modifier(inputs.themes, "theme", baseTheme),
-      ...(order.length && {
-        breakpoint: modifier(inputs.breakpoints, "breakpoint", order[0]),
-      }),
-      ...(config.reducedMotion && {
-        motion: modifier([baseInput, ...inputs.motion], "motion", "full"),
-      }),
-    },
+    modifiers,
     resolutionOrder: [
       { $ref: "#/sets/tokens" },
-      { $ref: "#/modifiers/theme" },
-      ...(order.length ? [{ $ref: "#/modifiers/breakpoint" }] : []),
-      ...(config.reducedMotion ? [{ $ref: "#/modifiers/motion" }] : []),
+      ...Object.keys(modifiers).map(key => ({ $ref: `#/modifiers/${key}` })),
     ],
   }
 

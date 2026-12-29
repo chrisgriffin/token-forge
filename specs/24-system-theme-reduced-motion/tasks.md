@@ -7,7 +7,7 @@ Each task writes its edge case tests first and sees them fail.
 - [x] T003 Reduced motion as an axis: `test/build.test.mjs`, then `src/source.mjs`, `src/resolve.mjs`, `src/build.mjs`
 - [x] T004 The missing `reduced` value, and the checks on a reduced one: `test/checks.test.mjs`, then `src/checks.mjs`
 - [x] T005 The manifest's `reduced`: `test/manifest.test.mjs`, then `src/manifest.mjs`
-- [x] T006 The Figma sync keeps a `reduced` value: `test/figma-sync.test.mjs`, then `src/figma/variables.mjs`, `src/figma/context.mjs`
+- [x] T006 The Figma sync keeps a `reduced` value: `test/figma-sync.test.mjs`, then `src/figma/context.mjs`
 
 ## Surfaces
 

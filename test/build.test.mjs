@@ -10,9 +10,11 @@ import {
   DURATIONS,
   number,
   px,
+  REDUCED_MOTION,
   reduced,
   srgb,
   themed,
+  transition,
   withSemantics,
 } from "./helpers/project.mjs"
 
@@ -130,7 +132,6 @@ test("a see-through color in one theme leaves the other solid", async () => {
 // ---------------------------------------------------------------------------
 const SCHEMES = { colorScheme: { light: "light", dark: "dark" } }
 const MACHINE = scheme => `@media (prefers-color-scheme: ${scheme})`
-const REDUCED = "@media (prefers-reduced-motion: reduce)"
 const moving = (tokens, config, files) =>
   build(tokens, config, { ...DURATIONS, ...files })
 const blocksOf = css =>
@@ -156,30 +157,25 @@ test("color-scheme is set with each theme (#24)", async () => {
 
 // Every theme looks the same, so its scrollbars do too.
 test("color-scheme is on :root alone with no themed token (#24)", async () => {
-  const css = await buildCss({
-    cwd: withSemantics(
-      {},
-      { "semantics/base.json": { gap: alias("dimension", "spacing.8") } },
-    ),
-    config: { ...DS, themes: { ...SCHEMES, followSystem: true } },
-  })
+  const css = await build(
+    {},
+    { themes: { ...SCHEMES, followSystem: true } },
+    { "semantics/base.json": { gap: alias("dimension", "spacing.8") } },
+  )
   assert.deepEqual(blocksOf(css), [":root"])
   assert.equal(block(css, ":root")["color-scheme"], "light")
 })
 
 test("one theme sets color-scheme on :root alone (#24)", async () => {
-  const css = await buildCss({
-    cwd: withSemantics(
-      {},
-      {
-        "semantics/base.json": { color: { bg: alias("color", "color.black") } },
-      },
-    ),
-    config: {
-      ...DS,
+  const css = await build(
+    {},
+    {
       themes: { names: ["night"], colorScheme: { night: "dark" } },
     },
-  })
+    {
+      "semantics/base.json": { color: { bg: alias("color", "color.black") } },
+    },
+  )
   assert.deepEqual(blocksOf(css), [":root"])
   assert.equal(block(css, ":root")["color-scheme"], "dark")
 })
@@ -202,25 +198,22 @@ test("the machine's theme comes before every data-theme block (#24)", async () =
 })
 
 test("a dark default follows a light machine (#24)", async () => {
-  const css = await buildCss({
-    cwd: withSemantics(
-      {},
-      {
-        "semantics/base.json": {
-          color: {
-            bg: {
-              ...themed("color.white", "color.black"),
-              $value: "{color.black}",
-            },
+  const css = await build(
+    {},
+    {
+      themes: { ...SCHEMES, default: "dark", followSystem: true },
+    },
+    {
+      "semantics/base.json": {
+        color: {
+          bg: {
+            ...themed("color.white", "color.black"),
+            $value: "{color.black}",
           },
         },
       },
-    ),
-    config: {
-      ...DS,
-      themes: { ...SCHEMES, default: "dark", followSystem: true },
     },
-  })
+  )
   assert.deepEqual(blocksOf(css), [":root", MACHINE("light"), LIGHT, DARK])
   assert.deepEqual(block(css, ":root"), {
     "color-scheme": "dark",
@@ -238,19 +231,9 @@ test("the machine gets the first theme of the other scheme (#24)", async () => {
     dusk: "{color.blue.600}",
     night: "{color.black}",
   }
-  const css = await buildCss({
-    cwd: withSemantics(
-      {},
-      {
-        "semantics/base.json": {
-          color: {
-            bg: { $type: "color", $value: mode.noon, $extensions: { mode } },
-          },
-        },
-      },
-    ),
-    config: {
-      ...DS,
+  const css = await build(
+    {},
+    {
       themes: {
         names: ["noon", "dusk", "night"],
         // Its own order says nothing.
@@ -258,7 +241,14 @@ test("the machine gets the first theme of the other scheme (#24)", async () => {
         followSystem: true,
       },
     },
-  })
+    {
+      "semantics/base.json": {
+        color: {
+          bg: { $type: "color", $value: mode.noon, $extensions: { mode } },
+        },
+      },
+    },
+  )
   assert.equal(block(css, MACHINE("dark"))["--ds-color-bg"], "rgb(0% 20% 60%)")
 })
 
@@ -271,11 +261,11 @@ const MOTION = {
 
 test("a reduced value is written under prefers-reduced-motion (#24)", async () => {
   const css = await moving(MOTION, { reducedMotion: true })
-  assert.deepEqual(blocksOf(css), [":root", LIGHT, DARK, REDUCED])
+  assert.deepEqual(blocksOf(css), [":root", LIGHT, DARK, REDUCED_MOTION])
   assert.equal(block(css, ":root")["--ds-duration-fast"], "100ms")
   assert.equal(
     css.slice(css.indexOf("@media")),
-    `${REDUCED} {
+    `${REDUCED_MOTION} {
   :root {
     --ds-duration-fast: 0ms;
     --ds-duration-slow: 100ms;
@@ -291,14 +281,7 @@ test("a token that reads a reduced value is declared again (#24)", async () => {
       ...MOTION,
       delay: { tip: alias("duration", "duration.fast") },
       transition: {
-        fade: {
-          $type: "transition",
-          $value: {
-            duration: "{duration.fast}",
-            delay: { value: 0, unit: "ms" },
-            timingFunction: "{easing.out}",
-          },
-        },
+        fade: transition("{duration.fast}"),
       },
     },
     { reducedMotion: true },
@@ -308,7 +291,7 @@ test("a token that reads a reduced value is declared again (#24)", async () => {
       },
     },
   )
-  const found = block(css, REDUCED)
+  const found = block(css, REDUCED_MOTION)
   assert.equal(found["--ds-delay-tip"], "var(--ds-duration-fast)")
   assert.equal(found["--ds-button-speed"], "var(--ds-duration-slow)")
   assert.match(block(css, ":root")["--ds-transition-fade"], /100ms/)
@@ -316,14 +299,10 @@ test("a token that reads a reduced value is declared again (#24)", async () => {
 })
 
 test("a token of any type can have a reduced value (#24)", async () => {
-  const slide = {
-    $type: "dimension",
-    $value: "{spacing.16}",
-    $extensions: { mode: { reduced: "{spacing.0}" } },
-  }
+  const slide = reduced("spacing.16", "spacing.0", "dimension")
   const css = await build({ slide }, { reducedMotion: true })
   assert.equal(block(css, ":root")["--ds-slide"], "1rem")
-  assert.deepEqual(block(css, REDUCED), { "--ds-slide": "0px" })
+  assert.deepEqual(block(css, REDUCED_MOTION), { "--ds-slide": "0px" })
 })
 
 for (const [what, tokens, config, message] of [
@@ -354,11 +333,7 @@ for (const [what, tokens, config, message] of [
   [
     "a token that reads a themed color and a reduced size",
     {
-      width: {
-        $type: "dimension",
-        $value: "{spacing.8}",
-        $extensions: { mode: { reduced: "{spacing.0}" } },
-      },
+      width: reduced("spacing.8", "spacing.0", "dimension"),
       outline: {
         $type: "border",
         $value: {
@@ -780,10 +755,10 @@ test("themes, breakpoints and reduced motion build together (#24)", async () => 
     DARK,
     MD,
     LG,
-    REDUCED,
+    REDUCED_MOTION,
   ])
   assert.deepEqual(block(css, MD), { "--ds-gap": "1rem" })
-  assert.deepEqual(Object.keys(block(css, REDUCED)), [
+  assert.deepEqual(Object.keys(block(css, REDUCED_MOTION)), [
     "--ds-duration-fast",
     "--ds-duration-slow",
   ])

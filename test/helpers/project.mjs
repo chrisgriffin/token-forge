@@ -83,9 +83,18 @@ export const DURATIONS = {
     duration: { 0: ms(0), 100: ms(100), 200: ms(200) },
   },
 }
-/** A duration, and what it is under reduced motion. */
-export const reduced = (id, value) =>
-  alias("duration", id, { mode: { reduced: `{${value}}` } })
+/** A token, a duration unless told, and what it is under reduced motion. */
+export const reduced = (id, value, $type = "duration") =>
+  alias($type, id, { mode: { reduced: `{${value}}` } })
+/** A transition that takes its duration from a value or an alias. */
+export const transition = duration => ({
+  $type: "transition",
+  $value: {
+    duration,
+    delay: { value: 0, unit: "ms" },
+    timingFunction: "{easing.out}",
+  },
+})
 
 /**
  * A project with a small set of primitives and two themed colors, plus the
@@ -98,6 +107,8 @@ export const withSemantics = (tokens = {}, files = {}) =>
     "semantics/more.json": tokens,
     ...files,
   })
+
+export const REDUCED_MOTION = "@media (prefers-reduced-motion: reduce)"
 
 /**
  * The declarations of one block of a built stylesheet, by property name. A

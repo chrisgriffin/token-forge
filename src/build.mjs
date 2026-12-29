@@ -34,7 +34,7 @@ import css from "@terrazzo/plugin-css"
 import { generateShorthand, transformCSSValue } from "@terrazzo/token-tools/css"
 
 import { checkSource, lintRules, nameContrastPairs } from "./checks.mjs"
-import { otherScheme } from "./config.mjs"
+import { systemTheme } from "./config.mjs"
 import { matcher } from "./match.mjs"
 import { openProject } from "./project.mjs"
 import { clampText, createModel, sizeText } from "./resolve.mjs"
@@ -134,21 +134,13 @@ async function lint(resolve, { inputs, config }, sources, terrazzo, logger) {
     }
   }
   const isContrast = id => id === "a11y/min-contrast"
-  for (const input of [
-    ...inputs.themes,
-    ...inputs.breakpoints.slice(1),
-    ...inputs.motion,
-  ])
-    await run(input, id => !isContrast(id))
+  for (const input of inputs.all) await run(input, id => !isContrast(id))
   for (const input of inputs.themes)
     await run(input, isContrast, text =>
       nameContrastPairs(text, config, input.theme),
     )
   if (errors.size) throw new Error([...errors].join("\n\n"))
 }
-
-const only = (model, axis) =>
-  [...model.tokens.keys()].filter(id => model.axis(id) === axis)
 
 // Terrazzo writes `color-scheme` only with the selectors it has deprecated.
 const withScheme = (scheme, text, indent) =>
@@ -161,45 +153,39 @@ const mediaRule = (query, scheme) => text =>
 function permutations(model, isShipped) {
   const { inputs, widths, config } = model
   const { names, default: base, colorScheme, followSystem } = config.themes
-  const following = axis => only(model, axis).filter(isShipped)
-  const themed = following("theme")
-  const responsive = following("breakpoint")
-  const moving = following("motion")
   const schemeOf = theme => colorScheme?.[theme]
-  const other = followSystem && otherScheme(schemeOf(base))
-  const system = inputs.themes.find(({ theme }) => schemeOf(theme) === other)
+  const system = followSystem ? systemTheme(config.themes) : undefined
+  // One block per input, of the tokens that follow the axis.
+  const blocks = (axis, list, prepareFor) => {
+    const include = [...model.tokens.keys()].filter(
+      id => model.axis(id) === axis && isShipped(id),
+    )
+    return include.length
+      ? list.map(input => ({ input, include, prepare: prepareFor(input) }))
+      : []
+  }
   return [
     { input: inputs.base, prepare: rule(":root", schemeOf(base)) },
-    ...(themed.length && followSystem
-      ? [
-          {
-            input: system,
-            include: themed,
-            prepare: mediaRule(`prefers-color-scheme: ${other}`, other),
-          },
-        ]
-      : []),
-    ...(themed.length && names.length > 1
-      ? inputs.themes.map(input => ({
-          input,
-          include: themed,
-          prepare: rule(`[data-theme="${input.theme}"]`, schemeOf(input.theme)),
-        }))
-      : []),
-    ...(responsive.length
-      ? inputs.breakpoints.slice(1).map((input, i) => ({
-          input,
-          include: responsive,
-          prepare: mediaRule(`min-width: ${widths[i + 1]}px`),
-        }))
-      : []),
-    ...(moving.length
-      ? inputs.motion.map(input => ({
-          input,
-          include: moving,
-          prepare: mediaRule("prefers-reduced-motion: reduce"),
-        }))
-      : []),
+    ...blocks(
+      "theme",
+      inputs.themes.filter(({ theme }) => theme === system),
+      () =>
+        mediaRule(
+          `prefers-color-scheme: ${schemeOf(system)}`,
+          schemeOf(system),
+        ),
+    ),
+    ...blocks("theme", names.length > 1 ? inputs.themes : [], ({ theme }) =>
+      rule(`[data-theme="${theme}"]`, schemeOf(theme)),
+    ),
+    ...blocks("breakpoint", inputs.breakpoints.slice(1), ({ breakpoint }) =>
+      mediaRule(
+        `min-width: ${widths[config.breakpoints.order.indexOf(breakpoint)]}px`,
+      ),
+    ),
+    ...blocks("motion", inputs.motion, () =>
+      mediaRule("prefers-reduced-motion: reduce"),
+    ),
   ]
 }
 

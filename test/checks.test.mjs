@@ -10,6 +10,7 @@ import {
   reduced,
   srgb,
   themed,
+  transition,
   withSemantics,
 } from "./helpers/project.mjs"
 
@@ -288,15 +289,6 @@ test("every failed check is reported at once", async () => {
 // reduced motion
 // ---------------------------------------------------------------------------
 const MOTION = { reducedMotion: true }
-const transition = duration => ({
-  $type: "transition",
-  $value: {
-    duration,
-    delay: { value: 0, unit: "ms" },
-    timingFunction: "{easing.out}",
-  },
-})
-
 for (const [what, tokens, id] of [
   [
     "a duration",
@@ -371,11 +363,7 @@ stops(
       },
     },
     note: {
-      size: {
-        $type: "dimension",
-        $value: "{font-size.16}",
-        $extensions: { mode: { reduced: "{spacing.8}" } },
-      },
+      size: reduced("font-size.16", "spacing.8", "dimension"),
     },
   },
   MOTION,

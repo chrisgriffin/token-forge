@@ -68,8 +68,9 @@ function trueOrFalse(where, value) {
     fail(`${where} must be true or false, got ${show(value)}`)
 }
 
-/** The CSS color scheme that is not this one. */
-export const otherScheme = scheme => (scheme === "light" ? "dark" : "light")
+/** The theme for a machine set the other way from the default theme. */
+export const systemTheme = ({ names, default: base, colorScheme }) =>
+  names.find(name => colorScheme[name] !== colorScheme[base])
 
 function checkColorScheme(colorScheme, names) {
   if (colorScheme === null) return
@@ -103,10 +104,9 @@ function checkThemes(themes) {
       fail(
         `"themes.followSystem" needs "themes.colorScheme", which says which themes are light and which are dark`,
       )
-    const other = otherScheme(colorScheme[base])
-    if (!Object.values(colorScheme).includes(other))
+    if (!systemTheme({ names, default: base, colorScheme }))
       fail(
-        `"themes.followSystem" needs a ${other} theme for a ${other} machine, and "themes.colorScheme" has none`,
+        `"themes.followSystem" needs a light theme and a dark one, and every theme in "themes.colorScheme" is ${colorScheme[base]}`,
       )
   }
   return { names, default: base, colorScheme, followSystem }

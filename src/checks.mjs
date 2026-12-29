@@ -119,11 +119,7 @@ function checkMotion({ tokens, typeOf, axis, config }) {
 // its maximum. The minimum is what a phone shows.
 function checkFluidText({ tokens, typeOf, flat, inputs }) {
   const problems = new Set()
-  for (const input of [
-    ...inputs.themes,
-    ...inputs.breakpoints,
-    ...inputs.motion,
-  ]) {
+  for (const input of inputs.all) {
     const values = flat(input)
     const check = (id, by, seen = []) => {
       if (!values.has(id) || seen.includes(id)) return

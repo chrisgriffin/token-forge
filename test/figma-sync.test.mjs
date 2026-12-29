@@ -1367,6 +1367,23 @@ test("a gradient that is the same, solid or faded, changes nothing", async () =>
   )
 })
 
+test("a gradient's reduced value stays, with a style per theme too (#24)", async () => {
+  const { hero } = HERO.image
+  const mode = { reduced: [hero.$value[0], hero.$value[0]] }
+  const tokens = {
+    image: { hero: { ...hero, $extensions: { ...hero.$extensions, mode } } },
+  }
+  const run = (...gradients) =>
+    sync(tokens, paints(...gradients), {
+      config: { ...config, reducedMotion: true },
+    })
+  nothing(await run(half("image/hero")))
+  nothing(await run(half("image/hero/light"), half("image/hero/dark")))
+  const { more } = await run(paint("image/hero", { opacity: 0.3 }))
+  assert.equal(more.image.hero.$extensions[ALPHA], 0.3)
+  assert.deepEqual(more.image.hero.$extensions.mode, mode)
+})
+
 test("a gradient's own opacity is its token-forge.alpha (#12)", async () => {
   const ends = (black, blue) => [
     { ...stop(0, 0, 0, 0), ...to(black) },

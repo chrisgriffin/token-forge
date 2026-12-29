@@ -6,7 +6,7 @@ Node ESM, Terrazzo 2.11. Reduced motion is a third axis beside theme and breakpo
 
 ## Design
 
-- none — every part has a home: options in `src/config.mjs`, the axis in `src/resolve.mjs` and `valueAt` in `src/source.mjs`, blocks in `src/build.mjs`, the check in `src/checks.mjs`, the field in `src/manifest.mjs`, the sync in `src/figma/variables.mjs`.
+- none — every part has a home: options in `src/config.mjs`, the axis in `src/resolve.mjs` and `valueAt` in `src/source.mjs`, blocks in `src/build.mjs`, the check in `src/checks.mjs`, the field in `src/manifest.mjs`, the sync in `src/figma/context.mjs`.
 
 ## Edge cases
 
@@ -25,7 +25,7 @@ Node ESM, Terrazzo 2.11. Reduced motion is a third axis beside theme and breakpo
 - A `reduced` value with the option off — the build stops and names the option. Test: test/build.test.mjs › a reduced value with the option off stops the build
 - `followSystem` with no `colorScheme`, or no theme of the other scheme; a theme with no scheme, an unknown theme or scheme; a theme or breakpoint named `reduced` — the config is refused, naming the option. Test: test/config.test.mjs › the option table
 - A checked config checked again — the same. Test: test/config.test.mjs › a checked config can be checked again
-- A Figma theme or breakpoint collection holds a token with a reduced value — kept when Figma has one value, a conflict when it has several. Test: test/figma-sync.test.mjs › a reduced value stays
+- A Figma theme or breakpoint collection holds a token with a reduced value — kept when Figma has one value, a conflict when it has several. Test: test/figma-sync.test.mjs › a reduced value stays, and a gradient's reduced value stays
 
 ## Surfaces touched
 

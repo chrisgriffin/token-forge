@@ -6,6 +6,7 @@ import {
   alias,
   block,
   DURATIONS,
+  REDUCED_MOTION,
   reduced,
   themed,
   withSemantics,
@@ -68,7 +69,6 @@ const [css, manifest] = await Promise.all([
   buildCss(options),
   buildManifest(options),
 ])
-const REDUCED = "@media (prefers-reduced-motion: reduce)"
 const entry = id => manifest.find(token => token.id === id)
 
 test("every token has one entry, in the order of the files", () => {
@@ -175,7 +175,7 @@ test("every value is the CSS's own, with each var() followed", () => {
       ...root,
       ...block(css.slice(css.indexOf("@media")), ":root"),
     },
-    reduced: { ...root, ...block(css, REDUCED) },
+    reduced: { ...root, ...block(css, REDUCED_MOTION) },
   }
   const follow = (declared, name) => {
     let text = declared[name]

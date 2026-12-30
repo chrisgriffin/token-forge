@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1](https://github.com/chrisgriffin/token-forge/compare/v0.2.0...v0.2.1) (2026-12-29)
+
+### Documentation
+
+* **release:** stop crediting RELEASE_PR_TOKEN with the merge-back ([a86ecbd](https://github.com/chrisgriffin/token-forge/commit/a86ecbd7e852ff57f8ca43ff2376bd30ed09fcb2))
+
 ## [0.2.0](https://github.com/chrisgriffin/token-forge/compare/v0.1.1...v0.2.0) (2026-12-29)
 
 ### Features

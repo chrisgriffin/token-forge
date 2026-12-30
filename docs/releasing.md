@@ -8,9 +8,9 @@ A release publishes the `@chrisgriffinio/token-forge` package to the public npm 
 2. Every push to `develop` runs `release-pr.yml`. It works out the next version from the Conventional Commits since the last `vX.Y.Z` tag, updates `package.json` and `CHANGELOG.md`, and keeps one draft `release/next` pull request into `main` up to date.
 3. The maintainer marks `release/next` ready, which runs its checks, and merges it into `main`. That merge is the release. A push to `develop` in between turns it back into a draft, to be marked ready again.
 4. The merge runs `create-github-release.yml`. It tags `vX.Y.Z`, creates the GitHub Release from that version's `CHANGELOG.md` entry, and publishes to npm, all in one job.
-5. `sync-main-to-develop.yml` puts `main` back into `develop`. When it cannot push the merge, it opens a `sync/main-to-develop-*` pull request instead.
+5. The maintainer's GitHub App puts `main` back into `develop`, with no pull request. Only when that merge conflicts does it open one, from a `sync/main-to-develop-*` branch, for a person to resolve and merge.
 
-All three files are thin stubs that call the shared release workflows in the public [chrisgriffin/workflows](https://github.com/chrisgriffin/workflows) repo. Those bring their own changelog tools, so this repo installs none.
+Both files are thin stubs that call the shared release workflows in the public [chrisgriffin/workflows](https://github.com/chrisgriffin/workflows) repo. Those bring their own changelog tools, so this repo installs none.
 
 ## Versioning
 

@@ -3,10 +3,10 @@
 // where a token has several.
 import { RECOMMENDED_CONFIG } from "@terrazzo/parser"
 
-import { DEFAULTS } from "./config.mjs"
+import { DEFAULTS, REDUCED } from "./config.mjs"
 import { matcher } from "./match.mjs"
-import { REM_PX, report } from "./resolve.mjs"
-import { aliasesIn, aliasOf, valuesOf } from "./source.mjs"
+import { AXES, REM_PX, report } from "./resolve.mjs"
+import { aliasesIn, aliasOf, stillMoves, valuesOf } from "./source.mjs"
 
 const MIN_FONT_PX = 12
 
@@ -99,11 +99,32 @@ function checkThemes({ tokens, typeOf, axis, config }) {
   return problems
 }
 
+function checkMotion({ tokens, typeOf, axis, config }) {
+  const problems = []
+  if (!config.reducedMotion) return problems
+  for (const [id, { tier }] of tokens) {
+    if (tier !== "semantic") continue
+    // The contrast pairs are checked in each theme, and nowhere else.
+    if (typeOf(id) === "color" && axis(id) === "motion")
+      problems.push(
+        `${id} is a color, and follows reduced motion; a color follows the theme`,
+      )
+    if (!stillMoves(tokens, id)) continue
+    const other = axis(id) !== "motion" && AXES[axis(id)]
+    problems.push(
+      other
+        ? `${id} has no "${REDUCED}" value, and follows ${other}; with "reducedMotion" on it has one value and a reduced one`
+        : `${id} has no "${REDUCED}" value; give it one in $extensions.mode, or make it read a token that has one`,
+    )
+  }
+  return problems
+}
+
 // Terrazzo's rule reads a text style's resolved size, which for a fluid one is
 // its maximum. The minimum is what a phone shows.
 function checkFluidText({ tokens, typeOf, flat, inputs }) {
   const problems = new Set()
-  for (const input of [...inputs.themes, ...inputs.breakpoints]) {
+  for (const input of inputs.all) {
     const values = flat(input)
     const check = (id, by, seen = []) => {
       if (!values.has(id) || seen.includes(id)) return
@@ -146,6 +167,7 @@ export function checkSource(model, resolved) {
     ...checkOptions(model),
     ...checkTiers(model),
     ...checkThemes(model),
+    ...checkMotion(model),
     ...checkFluidText(model),
     ...checkPairs(model, resolved),
   ])

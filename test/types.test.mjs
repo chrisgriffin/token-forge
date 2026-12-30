@@ -9,7 +9,13 @@ import { DEFAULTS, defineConfig } from "../src/config.mjs"
 import * as figma from "../src/figma/index.mjs"
 import * as plugin from "../src/figma/plugin.mjs"
 import * as entry from "../src/index.mjs"
-import { alias, themed, withSemantics } from "./helpers/project.mjs"
+import {
+  alias,
+  DURATIONS,
+  reduced,
+  themed,
+  withSemantics,
+} from "./helpers/project.mjs"
 
 const typesOf = file =>
   fileURLToPath(new URL(`../src/${file}.d.mts`, import.meta.url))
@@ -70,6 +76,7 @@ test("the types name every function, and every option of the config", () => {
     keysOf("Config"),
     ["prefix", ...Object.keys(DEFAULTS)].sort(),
   )
+  assert.deepEqual(keysOf("Themes"), Object.keys(DEFAULTS.themes).sort())
   const { figma: checked } = defineConfig({
     prefix: "ds",
     figma: { files: { web: { collections: { static: {} } } } },
@@ -83,33 +90,38 @@ test("the types name every function, and every option of the config", () => {
 
 test("the types name every field of a manifest entry", async () => {
   const manifest = await entry.buildManifest({
-    cwd: withSemantics({
-      breakpoint: {
-        sm: alias("dimension", "size.600"),
-        md: alias("dimension", "size.1000"),
-      },
-      gap: {
-        $type: "number",
-        $value: 1,
-        $extensions: { mode: { sm: 1, md: 2 } },
-      },
-      color: { line: themed("color.black", "color.white") },
-      stack: alias("dimension", "spacing.32", {
-        "token-forge.fluid": { min: "{spacing.16}", max: "{spacing.32}" },
-      }),
-      body: {
-        $type: "typography",
-        $value: {
-          fontFamily: "{font-family.inter}",
-          fontSize: "{font-size.16}",
-          fontWeight: 400,
-          lineHeight: 1.5,
-          letterSpacing: { value: 0, unit: "px" },
+    cwd: withSemantics(
+      {
+        duration: { fast: reduced("duration.100", "duration.0") },
+        breakpoint: {
+          sm: alias("dimension", "size.600"),
+          md: alias("dimension", "size.1000"),
+        },
+        gap: {
+          $type: "number",
+          $value: 1,
+          $extensions: { mode: { sm: 1, md: 2 } },
+        },
+        color: { line: themed("color.black", "color.white") },
+        stack: alias("dimension", "spacing.32", {
+          "token-forge.fluid": { min: "{spacing.16}", max: "{spacing.32}" },
+        }),
+        body: {
+          $type: "typography",
+          $value: {
+            fontFamily: "{font-family.inter}",
+            fontSize: "{font-size.16}",
+            fontWeight: 400,
+            lineHeight: 1.5,
+            letterSpacing: { value: 0, unit: "px" },
+          },
         },
       },
-    }),
+      DURATIONS,
+    ),
     config: {
       prefix: "ds",
+      reducedMotion: true,
       breakpoints: { order: ["sm", "md"] },
       fluid: { viewport: [600, 1400] },
     },

@@ -17,7 +17,12 @@ import {
 
 const config: Config = {
   prefix: "ds",
-  themes: { names: ["light", "dark"] },
+  themes: {
+    names: ["light", "dark"],
+    colorScheme: { light: "light", dark: "dark" },
+    followSystem: true,
+  },
+  reducedMotion: true,
   fixedColors: ["color.brand"],
   breakpoints: { order: ["sm", "md"] },
   fluid: { viewport: ["{size.min}", 1400] },
@@ -54,5 +59,7 @@ syncFigma({ config })
 defineConfig({})
 // @ts-expect-error the option is "contrast"
 defineConfig({ prefix: "ds", contrasts: [] })
+// @ts-expect-error a color scheme is "light" or "dark"
+defineConfig({ prefix: "ds", themes: { colorScheme: { light: "bright" } } })
 // @ts-expect-error a primitive has no name
 export const name: string = (await buildManifest())[0].name

@@ -7,10 +7,14 @@ import {
   alias,
   block,
   color,
+  DURATIONS,
   number,
   px,
+  REDUCED_MOTION,
+  reduced,
   srgb,
   themed,
+  transition,
   withSemantics,
 } from "./helpers/project.mjs"
 
@@ -122,6 +126,230 @@ test("a see-through color in one theme leaves the other solid", async () => {
   assert.equal(block(css, LIGHT)["--ds-color-veil"], "rgb(0% 0% 0% / 0.4)")
   assert.equal(block(css, DARK)["--ds-color-veil"], "rgb(100% 100% 100%)")
 })
+
+// ---------------------------------------------------------------------------
+// the machine's settings
+// ---------------------------------------------------------------------------
+const SCHEMES = { colorScheme: { light: "light", dark: "dark" } }
+const MACHINE = scheme => `@media (prefers-color-scheme: ${scheme})`
+const moving = (tokens, config, files) =>
+  build(tokens, config, { ...DURATIONS, ...files })
+const blocksOf = css =>
+  [...css.matchAll(/^(\S.*) \{$/gm)].map(([, name]) => name)
+
+test("nothing follows the machine unless the config asks (#24)", async () => {
+  const css = await moving({
+    duration: { fast: alias("duration", "duration.100") },
+  })
+  assert.deepEqual(blocksOf(css), [":root", LIGHT, DARK])
+  assert.doesNotMatch(css, /color-scheme|prefers-/)
+})
+
+test("color-scheme is set with each theme (#24)", async () => {
+  const css = await build({}, { themes: SCHEMES })
+  assert.deepEqual(blocksOf(css), [":root", LIGHT, DARK])
+  assert.deepEqual(
+    [":root", LIGHT, DARK].map(name => block(css, name)["color-scheme"]),
+    ["light", "light", "dark"],
+  )
+  assert.match(css, /^:root \{\n {2}color-scheme: light;\n\n {2}--ds-/m)
+})
+
+// Every theme looks the same, so its scrollbars do too.
+test("color-scheme is on :root alone with no themed token (#24)", async () => {
+  const css = await build(
+    {},
+    { themes: { ...SCHEMES, followSystem: true } },
+    { "semantics/base.json": { gap: alias("dimension", "spacing.8") } },
+  )
+  assert.deepEqual(blocksOf(css), [":root"])
+  assert.equal(block(css, ":root")["color-scheme"], "light")
+})
+
+test("one theme sets color-scheme on :root alone (#24)", async () => {
+  const css = await build(
+    {},
+    {
+      themes: { names: ["night"], colorScheme: { night: "dark" } },
+    },
+    {
+      "semantics/base.json": { color: { bg: alias("color", "color.black") } },
+    },
+  )
+  assert.deepEqual(blocksOf(css), [":root"])
+  assert.equal(block(css, ":root")["color-scheme"], "dark")
+})
+
+// One attribute weighs what `:root` does, so the later block wins: a page set
+// to light has to stay light on a dark machine.
+test("the machine's theme comes before every data-theme block (#24)", async () => {
+  const css = await build(
+    { color: { ring: alias("color", "color.fg.default") } },
+    { themes: { ...SCHEMES, followSystem: true } },
+  )
+  assert.deepEqual(blocksOf(css), [":root", MACHINE("dark"), LIGHT, DARK])
+  assert.deepEqual(block(css, MACHINE("dark")), block(css, DARK))
+  assert.deepEqual(block(css, DARK), {
+    "color-scheme": "dark",
+    "--ds-color-bg-default": "rgb(0% 0% 0%)",
+    "--ds-color-fg-default": "rgb(100% 100% 100%)",
+    "--ds-color-ring": "var(--ds-color-fg-default)",
+  })
+})
+
+test("a dark default follows a light machine (#24)", async () => {
+  const css = await build(
+    {},
+    {
+      themes: { ...SCHEMES, default: "dark", followSystem: true },
+    },
+    {
+      "semantics/base.json": {
+        color: {
+          bg: {
+            ...themed("color.white", "color.black"),
+            $value: "{color.black}",
+          },
+        },
+      },
+    },
+  )
+  assert.deepEqual(blocksOf(css), [":root", MACHINE("light"), LIGHT, DARK])
+  assert.deepEqual(block(css, ":root"), {
+    "color-scheme": "dark",
+    "--ds-color-bg": "rgb(0% 0% 0%)",
+  })
+  assert.deepEqual(block(css, MACHINE("light")), {
+    "color-scheme": "light",
+    "--ds-color-bg": "rgb(100% 100% 100%)",
+  })
+})
+
+test("the machine gets the first theme of the other scheme (#24)", async () => {
+  const mode = {
+    noon: "{color.white}",
+    dusk: "{color.blue.600}",
+    night: "{color.black}",
+  }
+  const css = await build(
+    {},
+    {
+      themes: {
+        names: ["noon", "dusk", "night"],
+        // Its own order says nothing.
+        colorScheme: { night: "dark", dusk: "dark", noon: "light" },
+        followSystem: true,
+      },
+    },
+    {
+      "semantics/base.json": {
+        color: {
+          bg: { $type: "color", $value: mode.noon, $extensions: { mode } },
+        },
+      },
+    },
+  )
+  assert.equal(block(css, MACHINE("dark"))["--ds-color-bg"], "rgb(0% 20% 60%)")
+})
+
+const MOTION = {
+  duration: {
+    fast: reduced("duration.100", "duration.0"),
+    slow: reduced("duration.200", "duration.100"),
+  },
+}
+
+test("a reduced value is written under prefers-reduced-motion (#24)", async () => {
+  const css = await moving(MOTION, { reducedMotion: true })
+  assert.deepEqual(blocksOf(css), [":root", LIGHT, DARK, REDUCED_MOTION])
+  assert.equal(block(css, ":root")["--ds-duration-fast"], "100ms")
+  assert.equal(
+    css.slice(css.indexOf("@media")),
+    `${REDUCED_MOTION} {
+  :root {
+    --ds-duration-fast: 0ms;
+    --ds-duration-slow: 100ms;
+  }
+}
+`,
+  )
+})
+
+test("a token that reads a reduced value is declared again (#24)", async () => {
+  const css = await moving(
+    {
+      ...MOTION,
+      delay: { tip: alias("duration", "duration.fast") },
+      transition: {
+        fade: transition("{duration.fast}"),
+      },
+    },
+    { reducedMotion: true },
+    {
+      "components/button.json": {
+        button: { speed: alias("duration", "duration.slow") },
+      },
+    },
+  )
+  const found = block(css, REDUCED_MOTION)
+  assert.equal(found["--ds-delay-tip"], "var(--ds-duration-fast)")
+  assert.equal(found["--ds-button-speed"], "var(--ds-duration-slow)")
+  assert.match(block(css, ":root")["--ds-transition-fade"], /100ms/)
+  assert.doesNotMatch(found["--ds-transition-fade"], /100ms/)
+})
+
+test("a token of any type can have a reduced value (#24)", async () => {
+  const slide = reduced("spacing.16", "spacing.0", "dimension")
+  const css = await build({ slide }, { reducedMotion: true })
+  assert.equal(block(css, ":root")["--ds-slide"], "1rem")
+  assert.deepEqual(block(css, REDUCED_MOTION), { "--ds-slide": "0px" })
+})
+
+for (const [what, tokens, config, message] of [
+  [
+    "a reduced value with the option off",
+    MOTION,
+    {},
+    /duration\.fast has a value for "reduced", which is not a theme or a breakpoint in the config; turn on "reducedMotion"/,
+  ],
+  [
+    "a reduced value and values for themes",
+    {
+      speed: {
+        $type: "duration",
+        $value: "{duration.100}",
+        $extensions: {
+          mode: {
+            light: "{duration.100}",
+            dark: "{duration.200}",
+            reduced: "{duration.0}",
+          },
+        },
+      },
+    },
+    { reducedMotion: true },
+    /speed has values for themes and for reduced motion; a token has one or the other/,
+  ],
+  [
+    "a token that reads a themed color and a reduced size",
+    {
+      width: reduced("spacing.8", "spacing.0", "dimension"),
+      outline: {
+        $type: "border",
+        $value: {
+          color: "{color.fg.default}",
+          width: "{width}",
+          style: "solid",
+        },
+      },
+    },
+    { reducedMotion: true },
+    /outline follows both themes and reduced motion/,
+  ],
+])
+  test(`${what} stops the build (#24)`, async () => {
+    await assert.rejects(moving(tokens, config), message)
+  })
 
 // ---------------------------------------------------------------------------
 // which tokens ship
@@ -501,6 +729,40 @@ test("a token that follows a breakpoint through an alias is declared again", asy
     media.match(/--ds-page-pad: var\(--ds-layout-gutter\)/g).length,
     2,
   )
+})
+
+test("themes, breakpoints and reduced motion build together (#24)", async () => {
+  const css = await moving(
+    {
+      ...BREAKPOINTS,
+      ...MOTION,
+      gap: perBreakpoint("dimension", {
+        sm: "{spacing.8}",
+        md: "{spacing.16}",
+      }),
+    },
+    {
+      ...order,
+      themes: { ...SCHEMES, followSystem: true },
+      reducedMotion: true,
+    },
+  )
+  const [MD, LG] = ["1000px", "1400px"].map(w => `@media (min-width: ${w})`)
+  assert.deepEqual(blocksOf(css), [
+    ":root",
+    MACHINE("dark"),
+    LIGHT,
+    DARK,
+    MD,
+    LG,
+    REDUCED_MOTION,
+  ])
+  assert.deepEqual(block(css, MD), { "--ds-gap": "1rem" })
+  assert.deepEqual(Object.keys(block(css, REDUCED_MOTION)), [
+    "--ds-duration-fast",
+    "--ds-duration-slow",
+  ])
+  assert.equal(block(css, ":root")["--ds-gap"], "0.5rem")
 })
 
 for (const [what, tokens, config, message] of [

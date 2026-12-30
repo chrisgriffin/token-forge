@@ -9,8 +9,10 @@ import { syncFigma, syncReport } from "../src/figma/index.mjs"
 import { buildCss } from "../src/index.mjs"
 import {
   alias,
+  DURATIONS,
   number,
   px,
+  reduced,
   srgb,
   themed,
   withSemantics,
@@ -599,6 +601,90 @@ test("curves, durations, fonts and numbers are read in their token's type", asyn
     "easing.enter": "holds [0,0,0,1], and no primitive is that value",
     "font-family.body": 'holds ["Roboto"], and no primitive is that value',
   })
+})
+
+test("a reduced value stays, whichever collection the token is in (#24)", async () => {
+  const collections = {
+    theme: { axis: "theme" },
+    scale: { axis: "breakpoint" },
+    static: {},
+  }
+  const tokens = {
+    duration: { fast: reduced("duration.100", "duration.0") },
+  }
+  const run = (name, ...ms) => {
+    const modes = { theme: ["light", "dark"], scale: ["sm", "md", "lg"] }[name]
+    const values = Object.fromEntries(
+      (modes ?? ["Mode 1"]).map((mode, i) => [
+        mode,
+        { durationMs: ms[i] ?? ms[0] },
+      ]),
+    )
+    return sync(
+      tokens,
+      snapshotOf({ [name]: { "duration/fast": { type: "TIMING", values } } }),
+      {
+        files: DURATIONS,
+        config: {
+          ...withFigma({ figma: { files: { web: { collections } } } }),
+          reducedMotion: true,
+        },
+      },
+    )
+  }
+  for (const name of Object.keys(collections)) {
+    nothing(await run(name, 100))
+    const { cwd, result, more } = await run(name, 200)
+    assert.deepEqual(
+      more.duration.fast,
+      reduced("duration.200", "duration.0"),
+      name,
+    )
+    assert.match(
+      syncReport(result),
+      /duration\.fast.*duration\.200.*reduced \{duration\.0\}/,
+    )
+    await buildCss({ cwd, config: { ...config, reducedMotion: true } })
+  }
+  for (const name of ["theme", "scale"])
+    assert.match(
+      problemsOf(await run(name, 100, 200))["duration.fast"],
+      /has more than one value, and a value for reduced motion in code/,
+    )
+})
+
+test("a duration Figma would leave with no reduced value is reported (#24)", async () => {
+  const tokens = {
+    duration: { fast: reduced("duration.100", "duration.0") },
+    delay: { tip: alias("duration", "duration.fast") },
+  }
+  const timing = durationMs => one("TIMING", { durationMs })
+  const snapshot = snapshotOf({
+    static: { "delay/tip": timing(200), "duration/new": timing(200) },
+  })
+  const run = reducedMotion =>
+    sync(
+      reducedMotion
+        ? tokens
+        : {
+            delay: tokens.delay,
+            duration: { fast: alias("duration", "duration.100") },
+          },
+      snapshot,
+      {
+        files: DURATIONS,
+        config: { ...config, reducedMotion },
+      },
+    )
+  const { result, cwd } = await run(true)
+  const problem = 'has no "reduced" value; give it one in code'
+  assert.deepEqual(problemsOf({ result }), {
+    "delay.tip": problem,
+    "duration.new": problem,
+  })
+  assert.deepEqual(result.changes, [])
+  await buildCss({ cwd, config: { ...config, reducedMotion: true } })
+  assert.deepEqual(problemsOf(await run(false)), {})
 })
 
 test("a mode the config picks is the one that is read", async () => {
@@ -1313,6 +1399,23 @@ test("a gradient that is the same, solid or faded, changes nothing", async () =>
   nothing(
     await sync(HERO, paints(half("image/hero/light"), half("image/hero/dark"))),
   )
+})
+
+test("a gradient's reduced value stays, with a style per theme too (#24)", async () => {
+  const { hero } = HERO.image
+  const mode = { reduced: [hero.$value[0], hero.$value[0]] }
+  const tokens = {
+    image: { hero: { ...hero, $extensions: { ...hero.$extensions, mode } } },
+  }
+  const run = (...gradients) =>
+    sync(tokens, paints(...gradients), {
+      config: { ...config, reducedMotion: true },
+    })
+  nothing(await run(half("image/hero")))
+  nothing(await run(half("image/hero/light"), half("image/hero/dark")))
+  const { more } = await run(paint("image/hero", { opacity: 0.3 }))
+  assert.equal(more.image.hero.$extensions[ALPHA], 0.3)
+  assert.deepEqual(more.image.hero.$extensions.mode, mode)
 })
 
 test("a gradient's own opacity is its token-forge.alpha (#12)", async () => {

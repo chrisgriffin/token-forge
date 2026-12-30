@@ -5,9 +5,12 @@ import { buildCss } from "../src/index.mjs"
 import {
   alias,
   color,
+  DURATIONS,
   px,
+  reduced,
   srgb,
   themed,
+  transition,
   withSemantics,
 } from "./helpers/project.mjs"
 
@@ -281,3 +284,137 @@ test("every failed check is reported at once", async () => {
     },
   )
 })
+
+// ---------------------------------------------------------------------------
+// reduced motion
+// ---------------------------------------------------------------------------
+const MOTION = { reducedMotion: true }
+for (const [what, tokens, id] of [
+  [
+    "a duration",
+    { duration: { slow: alias("duration", "duration.200") } },
+    "duration\\.slow",
+  ],
+  [
+    "a duration outside the duration group, typed by its alias",
+    { tip: { delay: { $value: "{duration.100}" } } },
+    "tip\\.delay",
+  ],
+  [
+    "a transition",
+    { transition: { fade: transition("{duration.100}") } },
+    "transition\\.fade",
+  ],
+])
+  stops(
+    `${what} with no reduced value stops the build (#24)`,
+    new RegExp(`${id} has no "reduced" value`),
+    tokens,
+    MOTION,
+    DURATIONS,
+  )
+
+const FAST = { fast: reduced("duration.100", "duration.0") }
+stops(
+  "a transition with only a reduced delay stops the build (#24)",
+  /transition\.fade has no "reduced" value/,
+  {
+    duration: FAST,
+    transition: {
+      fade: {
+        $type: "transition",
+        $value: {
+          ...transition("{duration.200}").$value,
+          delay: "{duration.fast}",
+        },
+      },
+    },
+  },
+  MOTION,
+  DURATIONS,
+)
+
+const perTheme = {
+  $type: "duration",
+  $value: "{duration.100}",
+  $extensions: { mode: { light: "{duration.100}", dark: "{duration.200}" } },
+}
+stops(
+  "a duration with a value per theme is told what it can have (#24)",
+  /duration\.slow has no "reduced" value, and follows themes; with "reducedMotion" on it has one value and a reduced one/,
+  { duration: { slow: perTheme } },
+  MOTION,
+  DURATIONS,
+)
+
+// Contrast is checked in each theme, which a reduced color would get around.
+for (const [what, themes] of [
+  ["a color", undefined],
+  ["a color in a project with one theme", { names: ["light"] }],
+])
+  test(`${what} with a reduced value stops the build (#24)`, async () => {
+    const files = { "semantics/base.json": {} }
+    await assert.rejects(
+      check(
+        { color: { ink: reduced("color.black", "color.white", "color") } },
+        { ...MOTION, themes, fixedColors: ["color.ink"] },
+        files,
+      ),
+      /color\.ink is a color, and follows reduced motion; a color follows the theme/,
+    )
+  })
+
+test("every duration with no reduced value is named, and no other (#24)", async () => {
+  const duration = {
+    fast: reduced("duration.100", "duration.0"),
+    base: alias("duration", "duration.200"),
+    slow: alias("duration", "duration.200"),
+  }
+  await assert.rejects(
+    check({ duration }, MOTION, DURATIONS),
+    ({ message }) => {
+      assert.deepEqual(message.match(/duration\.\w+ has no "reduced"/g), [
+        'duration.base has no "reduced"',
+        'duration.slow has no "reduced"',
+      ])
+      return true
+    },
+  )
+  // A project that does not ask is not checked.
+  await check({ duration: { base: duration.base } }, {}, DURATIONS)
+})
+
+test("a duration takes its reduced value from the one it is an alias of (#24)", async () => {
+  await check(
+    {
+      duration: { fast: reduced("duration.100", "duration.0") },
+      delay: { tip: alias("duration", "duration.fast") },
+      transition: { fade: transition("{duration.fast}") },
+    },
+    MOTION,
+    DURATIONS,
+  )
+})
+
+stops(
+  "a reduced text size is checked too (#24)",
+  /min-font-size.*typography\.note/s,
+  {
+    typography: {
+      note: {
+        $type: "typography",
+        $value: {
+          fontFamily: "{font-family.inter}",
+          fontSize: "{note.size}",
+          fontWeight: 400,
+          lineHeight: 1.5,
+          letterSpacing: { value: 0, unit: "px" },
+        },
+      },
+    },
+    note: {
+      size: reduced("font-size.16", "spacing.8", "dimension"),
+    },
+  },
+  MOTION,
+)

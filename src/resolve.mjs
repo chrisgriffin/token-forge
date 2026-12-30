@@ -1,10 +1,10 @@
 // The source as Terrazzo reads it: a DTCG resolver document with one context
-// per theme and one per breakpoint. A token keeps its values together in
-// `$extensions.mode`; this splits them into the contexts, and works out what
-// DTCG has no way to say (alpha on an alias, fluid sizes) on the way.
+// per theme, per breakpoint and for reduced motion. A token keeps its values
+// together in `$extensions.mode`; this splits them into the contexts, and works
+// out what DTCG has no way to say (alpha on an alias, fluid sizes) on the way.
 import { isDeepStrictEqual } from "node:util"
 
-import { isObject, show } from "./config.mjs"
+import { isObject, REDUCED, show } from "./config.mjs"
 import { matcher } from "./match.mjs"
 import {
   aliasesIn,
@@ -23,6 +23,16 @@ const GRADIENT_KINDS = ["linear", "radial", "conic"]
 
 export const REM_PX = 16
 
+// What a token's value can follow, one of them at most, as a message says it.
+export const AXES = {
+  theme: "themes",
+  breakpoint: "breakpoints",
+  motion: "reduced motion",
+}
+
+/** The axes among some, each once and in one order. */
+const axesIn = some => Object.keys(AXES).filter(axis => some.includes(axis))
+
 /** Throws every problem at once, one per line. */
 export function report(problems) {
   if (problems.length) fail(problems.join("\ntokens: "))
@@ -31,21 +41,29 @@ export function report(problems) {
 /**
  * Everything the build needs to know about a source under one config:
  *
- * - `inputs`: `base`, and one resolver input per theme and per breakpoint
- * - `axis(id)`: "theme" or "breakpoint" when the token's value follows one
+ * - `inputs`: `base`, and a list of resolver inputs per axis: one per theme,
+ *   one per breakpoint, and the one for reduced motion when the config has it.
+ *   `all` has each once
+ * - `axis(id)`: "theme", "breakpoint" or "motion" when the token's value
+ *   follows one
  * - `flat(input)`: each token's value under an input, as `{ $value, fluid }`
  * - `document`: the resolver document
  */
 export function createModel(tokens, config) {
   const { names: themes, default: baseTheme } = config.themes
   const order = config.breakpoints?.order ?? []
+  const axisOf = name => {
+    if (themes.includes(name)) return "theme"
+    if (order.includes(name)) return "breakpoint"
+    return config.reducedMotion && name === REDUCED ? "motion" : undefined
+  }
   const isRem = matcher(config.rem)
   const typeOf = id => typeIn(tokens, id)
 
   // -------------------------------------------------------------------------
   // which values a token has, and which it follows
   // -------------------------------------------------------------------------
-  const own = new Map() // id → "theme" | "breakpoint"
+  const own = new Map() // id → the axis of its own values
   const problems = []
   for (const [id, token] of tokens) {
     if (!typeOf(id)) problems.push(`${id} has no $type, on it or on its group`)
@@ -63,22 +81,27 @@ export function createModel(tokens, config) {
       continue
     }
     const names = Object.keys(mode)
-    const stray = names.find(n => !themes.includes(n) && !order.includes(n))
+    const stray = names.find(n => !axisOf(n))
     if (stray !== undefined) {
+      const hint =
+        stray === REDUCED ? `; turn on "reducedMotion" to use it` : ""
       problems.push(
-        `${id} has a value for "${stray}", which is not a theme or a breakpoint in the config`,
+        `${id} has a value for "${stray}", which is not a theme or a breakpoint in the config${hint}`,
       )
       continue
     }
-    const themed = names.some(n => themes.includes(n))
-    if (themed && names.some(n => order.includes(n))) {
+    const [followed, other] = axesIn(names.map(axisOf))
+    if (other) {
       problems.push(
-        `${id} has values for themes and for breakpoints; a token has one or the other`,
+        `${id} has values for ${AXES[followed]} and for ${AXES[other]}; a token has one or the other`,
       )
       continue
     }
-    if (!names.length) continue
-    own.set(id, themed ? "theme" : "breakpoint")
+    if (!followed) continue
+    own.set(id, followed)
+    // Its $value is what it is the rest of the time.
+    if (followed === "motion") continue
+    const themed = followed === "theme"
     if (themed)
       for (const theme of themes)
         if (!(theme in mode))
@@ -109,10 +132,12 @@ export function createModel(tokens, config) {
     return found
   }
   for (const id of tokens.keys())
-    if (axesOf(id).size > 1)
+    if (axesOf(id).size > 1) {
+      const [a, b] = axesIn([...axesOf(id)])
       problems.push(
-        `${id} follows both themes and breakpoints through the tokens it reads; a token follows one or the other`,
+        `${id} follows both ${AXES[a]} and ${AXES[b]} through the tokens it reads; a token follows one or the other`,
       )
+    }
   report(problems)
   const axis = id => [...axesOf(id)][0]
 
@@ -175,6 +200,7 @@ export function createModel(tokens, config) {
 
   const baseInput = { theme: baseTheme }
   if (order.length) baseInput.breakpoint = order[0]
+  if (config.reducedMotion) baseInput.motion = "full"
 
   const viewport = config.fluid?.viewport.map(width =>
     typeof width === "number"
@@ -194,7 +220,7 @@ export function createModel(tokens, config) {
       fail(`${id} has ${FLUID} ${show(anchors)}; it takes a min and a max`)
     if (!viewport) fail(`${id} has ${FLUID}, and the config has no "fluid"`)
     if (own.has(id))
-      fail(`${id} has ${FLUID} and values per ${own.get(id)}; use one`)
+      fail(`${id} has ${FLUID} and values for ${AXES[own.get(id)]}; use one`)
     const min = sizeOf(anchors.min, input, `${id}'s ${FLUID} min`)
     const max = sizeOf(anchors.max, input, `${id}'s ${FLUID} max`)
     if (min.px > max.px)
@@ -241,7 +267,7 @@ export function createModel(tokens, config) {
 
   const cache = new Map()
   function flat(input) {
-    const key = JSON.stringify([input.theme, input.breakpoint])
+    const key = JSON.stringify([input.theme, input.breakpoint, input.motion])
     if (!cache.has(key))
       cache.set(
         key,
@@ -273,7 +299,14 @@ export function createModel(tokens, config) {
     base: baseInput,
     themes: themes.map(theme => ({ ...baseInput, theme })),
     breakpoints: order.map(breakpoint => ({ ...baseInput, breakpoint })),
+    motion: config.reducedMotion ? [{ ...baseInput, motion: REDUCED }] : [],
   }
+  // The smallest breakpoint is the base, which the default theme covers.
+  inputs.all = [
+    ...inputs.themes,
+    ...inputs.breakpoints.slice(1),
+    ...inputs.motion,
+  ]
 
   const widths = order.map(name => {
     const id = `${config.breakpoints.from}.${name}`
@@ -311,26 +344,29 @@ export function createModel(tokens, config) {
     }
     return root
   }
-  const modifier = (list, key, base) => ({
+  const modifier = (list, key) => ({
     contexts: Object.fromEntries(
       list.map(input => [input[key], [tree(input, key)]]),
     ),
-    default: base,
+    default: baseInput[key],
   })
+  const modifiers = {
+    theme: modifier(inputs.themes, "theme"),
+    ...(order.length && {
+      breakpoint: modifier(inputs.breakpoints, "breakpoint"),
+    }),
+    ...(config.reducedMotion && {
+      motion: modifier([baseInput, ...inputs.motion], "motion"),
+    }),
+  }
   const document = {
     name: "token-forge",
     version: "2025.10",
     sets: { tokens: { sources: [tree(baseInput, undefined)] } },
-    modifiers: {
-      theme: modifier(inputs.themes, "theme", baseTheme),
-      ...(order.length && {
-        breakpoint: modifier(inputs.breakpoints, "breakpoint", order[0]),
-      }),
-    },
+    modifiers,
     resolutionOrder: [
       { $ref: "#/sets/tokens" },
-      { $ref: "#/modifiers/theme" },
-      ...(order.length ? [{ $ref: "#/modifiers/breakpoint" }] : []),
+      ...Object.keys(modifiers).map(key => ({ $ref: `#/modifiers/${key}` })),
     ],
   }
 

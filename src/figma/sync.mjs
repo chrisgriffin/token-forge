@@ -4,9 +4,10 @@
 // keeps the way it is written.
 import path from "node:path"
 
+import { REDUCED } from "../config.mjs"
 import { openProject } from "../project.mjs"
 import { ALPHA, FLUID } from "../resolve.mjs"
-import { aliasesIn, SOURCE_DIR, writeTokens } from "../source.mjs"
+import { aliasesIn, SOURCE_DIR, stillMoves, writeTokens } from "../source.mjs"
 import { createContext, groupOf, same, withExtension } from "./context.mjs"
 import { syncGradients } from "./gradients.mjs"
 import { syncTextStyles } from "./text-styles.mjs"
@@ -14,7 +15,7 @@ import { syncVariables } from "./variables.mjs"
 
 // Takes out every proposal that would not build. Dropping one can leave
 // another with an alias of nothing, so it goes round until none is dropped.
-function dropBroken({ tokens, proposals, conflicts }) {
+function dropBroken({ tokens, config }, { proposals, conflicts }) {
   function drop(id, problem) {
     const { from, to } = proposals.get(id)
     proposals.delete(id)
@@ -23,13 +24,15 @@ function dropBroken({ tokens, proposals, conflicts }) {
 
   for (let found = true; found;) {
     found = false
-    const ids = new Set([...tokens.keys(), ...proposals.keys()])
+    const all = new Map(tokens)
+    for (const [id, { next }] of proposals) all.set(id, next)
+    const ids = new Set(all.keys())
     const groups = new Set(
       [...ids].flatMap(id =>
         id.split(".").map((_, i, keys) => keys.slice(0, i).join(".")),
       ),
     )
-    for (const [id, { kind, next }] of proposals) {
+    for (const [id, { kind, tier, next }] of proposals) {
       const { mode, [ALPHA]: alpha, [FLUID]: fluid } = next.$extensions
       const missing = aliasesIn([next.$value, mode, alpha, fluid]).find(
         target => !ids.has(target),
@@ -44,7 +47,9 @@ function dropBroken({ tokens, proposals, conflicts }) {
           ? `is under ${above}, which is a token`
           : kind === "added" && groups.has(id)
             ? "is a group of tokens in code"
-            : undefined
+            : config.reducedMotion && tier === "semantic" && stillMoves(all, id)
+              ? `has no "${REDUCED}" value; give it one in code`
+              : undefined
       if (!problem) continue
       drop(id, problem)
       found = true
@@ -59,7 +64,7 @@ function comparePass(project, snapshot, current) {
   syncVariables(context)
   syncTextStyles(context)
   syncGradients(context)
-  dropBroken(context)
+  dropBroken(project, context)
   return context
 }
 

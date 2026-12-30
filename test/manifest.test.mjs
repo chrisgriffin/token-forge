@@ -2,7 +2,15 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { buildCss, buildManifest } from "../src/index.mjs"
-import { alias, block, themed, withSemantics } from "./helpers/project.mjs"
+import {
+  alias,
+  block,
+  DURATIONS,
+  REDUCED_MOTION,
+  reduced,
+  themed,
+  withSemantics,
+} from "./helpers/project.mjs"
 
 const cwd = withSemantics(
   {
@@ -20,6 +28,8 @@ const cwd = withSemantics(
     color: {
       scrim: themed("color.black", "color.white", { "token-forge.alpha": 0.5 }),
     },
+    duration: { fast: reduced("duration.100", "duration.0") },
+    delay: { tip: alias("duration", "duration.fast") },
     gap: { lg: alias("dimension", "stack.lg") },
     stack: {
       lg: alias("dimension", "spacing.32", {
@@ -40,6 +50,7 @@ const cwd = withSemantics(
     },
   },
   {
+    ...DURATIONS,
     "components/button.json": {
       button: { bg: alias("color", "color.bg.default") },
     },
@@ -51,6 +62,7 @@ const options = {
     prefix: "ds",
     breakpoints: { order: ["sm", "md"] },
     fluid: { viewport: [600, 1400] },
+    reducedMotion: true,
   },
 }
 const [css, manifest] = await Promise.all([
@@ -99,6 +111,14 @@ test("a responsive size has its value at each breakpoint", () => {
     sm: "0.5rem",
     md: "1.5rem",
   })
+})
+
+test("a token has its value under reduced motion, through an alias too (#24)", () => {
+  for (const id of ["duration.fast", "delay.tip"]) {
+    assert.equal(entry(id).value, "100ms", id)
+    assert.equal(entry(id).reduced, "0ms", id)
+  }
+  assert.equal("reduced" in entry("inset.md"), false)
 })
 
 test("a fluid size has its two ends, through an alias too", () => {
@@ -155,6 +175,7 @@ test("every value is the CSS's own, with each var() followed", () => {
       ...root,
       ...block(css.slice(css.indexOf("@media")), ":root"),
     },
+    reduced: { ...root, ...block(css, REDUCED_MOTION) },
   }
   const follow = (declared, name) => {
     let text = declared[name]
@@ -164,11 +185,12 @@ test("every value is the CSS's own, with each var() followed", () => {
   }
   const shipped = manifest.filter(({ name }) => name)
   assert.ok(shipped.length > 8)
-  for (const { name, value, themes, breakpoints } of shipped) {
+  for (const { name, value, themes, breakpoints, reduced } of shipped) {
     assert.equal(follow(root, name), value, name)
     for (const [mode, expected] of Object.entries({
       ...themes,
       ...breakpoints,
+      ...(reduced && { reduced }),
     }))
       assert.equal(
         follow(blocks[mode] ?? root, name),

@@ -7,7 +7,13 @@ import { pathToFileURL } from "node:url"
 const CONFIG_FILE = "tokens.config.mjs"
 
 export const DEFAULTS = {
-  themes: { names: ["light", "dark"], default: "light" },
+  themes: {
+    names: ["light", "dark"],
+    default: "light",
+    colorScheme: null,
+    followSystem: false,
+  },
+  reducedMotion: false,
   fixedColors: [],
   breakpoints: null,
   fluid: null,
@@ -23,6 +29,9 @@ const FIGMA_DEFAULTS = {
   percent: ["opacity"],
   ignore: [],
 }
+
+/** The key in `$extensions.mode` that holds a value for reduced motion. */
+export const REDUCED = "reduced"
 
 export const ALIAS = /^\{([^{}]+)\}$/
 
@@ -54,9 +63,31 @@ function nameList(where, value) {
     fail(`${where} names one twice: ${show(value)}`)
 }
 
+function trueOrFalse(where, value) {
+  if (typeof value !== "boolean")
+    fail(`${where} must be true or false, got ${show(value)}`)
+}
+
+/** The theme for a machine set the other way from the default theme. */
+export const systemTheme = ({ names, default: base, colorScheme }) =>
+  names.find(name => colorScheme[name] !== colorScheme[base])
+
+function checkColorScheme(colorScheme, names) {
+  if (colorScheme === null) return
+  const where = '"themes.colorScheme"'
+  if (!isObject(colorScheme))
+    fail(`${where} must be an object, got ${show(colorScheme)}`)
+  noUnknownKeys(where, colorScheme, names)
+  for (const name of names)
+    if (!["light", "dark"].includes(colorScheme[name]))
+      fail(
+        `${where} gives ${name} the scheme ${show(colorScheme[name])}; it is "light" or "dark"`,
+      )
+}
+
 function checkThemes(themes) {
   if (!isObject(themes)) fail(`"themes" must be an object, got ${show(themes)}`)
-  noUnknownKeys('"themes"', themes, ["names", "default"])
+  noUnknownKeys('"themes"', themes, Object.keys(DEFAULTS.themes))
   const names = themes.names ?? DEFAULTS.themes.names
   nameList('"themes.names"', names)
   const base = themes.default ?? names[0]
@@ -64,7 +95,21 @@ function checkThemes(themes) {
     fail(
       `"themes.default" is ${show(base)}, which is not one of "themes.names" ${show(names)}`,
     )
-  return { names, default: base }
+  const colorScheme = themes.colorScheme ?? DEFAULTS.themes.colorScheme
+  const followSystem = themes.followSystem ?? DEFAULTS.themes.followSystem
+  checkColorScheme(colorScheme, names)
+  trueOrFalse('"themes.followSystem"', followSystem)
+  if (followSystem) {
+    if (!colorScheme)
+      fail(
+        `"themes.followSystem" needs "themes.colorScheme", which says which themes are light and which are dark`,
+      )
+    if (!systemTheme({ names, default: base, colorScheme }))
+      fail(
+        `"themes.followSystem" needs a light theme and a dark one, and every theme in "themes.colorScheme" is ${colorScheme[base]}`,
+      )
+  }
+  return { names, default: base, colorScheme, followSystem }
 }
 
 function checkBreakpoints(breakpoints) {
@@ -232,6 +277,14 @@ export function defineConfig(input) {
   const breakpoints = checkBreakpoints(config.breakpoints)
   const both = breakpoints?.order.find(name => themes.names.includes(name))
   if (both) fail(`"${both}" is both a theme and a breakpoint`)
+  trueOrFalse('"reducedMotion"', config.reducedMotion)
+  if (
+    config.reducedMotion &&
+    [...themes.names, ...(breakpoints?.order ?? [])].includes(REDUCED)
+  )
+    fail(
+      `"${REDUCED}" is a theme or a breakpoint, and "reducedMotion" reads it as the value for reduced motion; rename it`,
+    )
   return {
     ...config,
     themes,

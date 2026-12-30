@@ -29,7 +29,7 @@ Before changing the name, know that a 404 from `npm view` does not prove a name 
 
 ## Secrets
 
-- `RELEASE_PR_TOKEN` pushes `release/next` and opens its pull request, and puts `main` back into `develop` after a release. GitHub starts no checks on a pull request opened with the built-in `GITHUB_TOKEN`.
+- `RELEASE_PR_TOKEN` pushes `release/next` and opens its pull request. GitHub starts no checks on a pull request opened with the built-in `GITHUB_TOKEN`.
 - `NPM_TOKEN` publishes the package when npm does not accept the run's own sign-in, below. That is the case for the first version, so the token has to be allowed to create a new package in the `@chrisgriffinio` scope. It expires: when a publish fails because the token was refused, replace the secret and retry the publish as below.
 
 ## Signing in to npm

@@ -35,11 +35,6 @@ const STUBS = {
     permissions: { contents: "write", "pull-requests": "write" },
     secrets: ["RELEASE_PR_TOKEN"],
   },
-  "sync-main-to-develop.yml": {
-    calls: "sync-main-to-develop",
-    permissions: { contents: "write", "pull-requests": "write" },
-    secrets: ["RELEASE_PR_TOKEN"],
-  },
 }
 
 test("every workflow file is a stub listed here", () => {
@@ -67,12 +62,6 @@ test("a push to develop refreshes the release pull request", () => {
   assert.deepEqual(read("release-pr.yml").on, {
     push: { branches: ["develop"] },
     workflow_dispatch: null,
-  })
-})
-
-test("a push to main puts main back into develop", () => {
-  assert.deepEqual(read("sync-main-to-develop.yml").on, {
-    push: { branches: ["main"] },
   })
 })
 
